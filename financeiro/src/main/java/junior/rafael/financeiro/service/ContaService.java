@@ -1,0 +1,129 @@
+package junior.rafael.financeiro.service;
+
+import junior.rafael.financeiro.domain.conta.Conta;
+import junior.rafael.financeiro.domain.conta.NaturezaConta;
+import junior.rafael.financeiro.domain.conta.StatusConta;
+import junior.rafael.financeiro.domain.conta.TipoConta;
+import junior.rafael.financeiro.domain.conta.TitulosSinteticas;
+import junior.rafael.financeiro.domain.conta.ClassificacaoDfc;
+import junior.rafael.financeiro.domain.lancamento.Natureza;
+import junior.rafael.financeiro.exception.RecursoNaoEncontradoException;
+import junior.rafael.financeiro.exception.RegraContabilException;
+import junior.rafael.financeiro.repository.ContaRepository;
+import junior.rafael.financeiro.repository.PartidaRepository;
+import junior.rafael.financeiro.request.ContaRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.regex.Pattern;
+
+@Service
+@RequiredArgsConstructor
+public class ContaService {
+
+    /** Máscara C.G.S.CC das contas analíticas, classes 1 a 4. */
+    private static final Pattern CODIGO_ANALITICA = Pattern.compile("[1-4]\\.\\d\\.\\d\\.\\d{2}");
+
+    private final ContaRepository contaRepository;
+    private final PartidaRepository partidaRepository;
+
+    @Transactional(readOnly = true)
+    public List<Conta> listar() {
+        return contaRepository.findAllByOrderByCodigo();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Conta> listarLancaveis() {
+        return contaRepository.findAllByTipoAndStatusOrderByCodigo(TipoConta.ANALITICA, StatusConta.ATIVA);
+    }
+
+    /** Cria uma conta analítica e, se faltarem, as sintéticas acima dela. */
+    @Transactional
+    public Conta criar(ContaRequest request) {
+        String codigo = request.codigo() == null ? "" : request.codigo().trim();
+        if (!CODIGO_ANALITICA.matcher(codigo).matches()) {
+            throw new RegraContabilException("CODIGO_INVALIDO",
+                    "Código " + codigo + " fora da máscara C.G.S.CC (ex.: 1.1.1.01)");
+        }
+        if (contaRepository.findByCodigo(codigo).isPresent()) {
+            throw new RegraContabilException("CODIGO_DUPLICADO", "Já existe a conta " + codigo);
+        }
+        Conta conta = nova(codigo, request.titulo(), TipoConta.ANALITICA, sinteticaPai(codigo));
+        conta.setClassificacaoDfc(request.classificacaoDfc() == null ? ClassificacaoDfc.NAO_SE_APLICA : request.classificacaoDfc());
+        conta.setRegime(request.regime());
+        conta.setTitularidadeSugerida(request.titularidadeSugerida());
+        return contaRepository.save(conta);
+    }
+
+    @Transactional
+    public Conta editar(Long id, ContaRequest request) {
+        Conta conta = buscar(id);
+        conta.setTitulo(request.titulo());
+        if (request.classificacaoDfc() != null) {
+            conta.setClassificacaoDfc(request.classificacaoDfc());
+        }
+        conta.setRegime(request.regime());
+        conta.setTitularidadeSugerida(request.titularidadeSugerida());
+        return conta;
+    }
+
+    @Transactional
+    public void inativar(Long id) {
+        buscar(id).setStatus(StatusConta.INATIVA);
+    }
+
+    @Transactional
+    public void excluir(Long id) {
+        Conta conta = buscar(id);
+        if (partidaRepository.existsByConta(conta)) {
+            throw new RegraContabilException("CONTA_COM_LANCAMENTOS",
+                    "A conta " + conta.getCodigo() + " tem lançamentos; inative-a em vez de excluir");
+        }
+        if (contaRepository.existsByPai(conta)) {
+            throw new RegraContabilException("CONTA_COM_FILHAS",
+                    "A conta " + conta.getCodigo() + " tem contas abaixo dela");
+        }
+        contaRepository.delete(conta);
+    }
+
+    /** Saldo acumulado até a data, no sentido da natureza da conta (sintéticas somam as filhas). */
+    @Transactional(readOnly = true)
+    public BigDecimal saldo(String codigo, LocalDate ate) {
+        BigDecimal debitosMenosCreditos = partidaRepository.debitosMenosCreditos(codigo, codigo + ".%", Natureza.D, ate);
+        return NaturezaConta.daClasse(codigo) == NaturezaConta.DEVEDORA
+                ? debitosMenosCreditos
+                : debitosMenosCreditos.negate();
+    }
+
+    public Conta buscar(Long id) {
+        return contaRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Conta " + id + " não encontrada"));
+    }
+
+    private Conta sinteticaPai(String codigo) {
+        int ultimoPonto = codigo.lastIndexOf('.');
+        if (ultimoPonto < 0) {
+            return null;
+        }
+        String codigoPai = codigo.substring(0, ultimoPonto);
+        return contaRepository.findByCodigo(codigoPai)
+                .orElseGet(() -> contaRepository.save(
+                        nova(codigoPai, TitulosSinteticas.de(codigoPai), TipoConta.SINTETICA, sinteticaPai(codigoPai))));
+    }
+
+    private static Conta nova(String codigo, String titulo, TipoConta tipo, Conta pai) {
+        Conta conta = new Conta();
+        conta.setCodigo(codigo);
+        conta.setTitulo(titulo);
+        conta.setTipo(tipo);
+        conta.setPai(pai);
+        conta.setNatureza(NaturezaConta.daClasse(codigo));
+        conta.setClassificacaoDfc(ClassificacaoDfc.NAO_SE_APLICA);
+        conta.setStatus(StatusConta.ATIVA);
+        return conta;
+    }
+}
