@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Importação — Sistema Contábil Familiar</title>
+  <link rel="stylesheet" href="../css/app.css" />
+</head>
+<body>
+  <script src="../js/utils.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    const main = montarLayout("importacao", "Importação");
+    let pacote = null;
+
+    main.innerHTML = `
+      <div class="page-header">
+        <div><h1 class="page-title">Importação da carga inicial</h1>
+          <p class="page-subtitle">Arquivo "Pacote Carga Inicial Completo (JSON)" exportado pelo protótipo. Primeiro o sistema mostra
+            uma prévia sem gravar nada; depois de revisar as contas dos contratos, confirme a carga.</p></div>
+      </div>
+      <div class="card">
+        <div class="filters-row">
+          <div class="form-group"><label>Pacote JSON</label><input type="file" accept=".json,application/json" class="form-control" id="arquivo" /></div>
+          <div class="form-group"><label>&nbsp;</label><button type="button" class="btn btn-primary" id="btnPrevia">Gerar prévia</button></div>
+        </div>
+      </div>
+      <div id="resultado"></div>`;
+
+    document.getElementById("btnPrevia").addEventListener("click", async () => {
+      const arquivo = document.getElementById("arquivo").files[0];
+      if (!arquivo) return toast("Escolha o arquivo JSON do protótipo.", "erro");
+      try {
+        pacote = JSON.parse(await arquivo.text());
+      } catch (e) {
+        return toast("Arquivo não é um JSON válido.", "erro");
+      }
+      const previa = await tentar(() => api("/importacao/pacote-carga-inicial", { method: "POST", body: pacote, params: { simular: true } }));
+      if (previa) renderPrevia(previa);
+    });
+
+    function contasDePassivoDoPacote() {
+      return (pacote.planoContas || [])
+        .filter(c => c.codigo.startsWith("2.1.") || c.codigo.startsWith("2.2."))
+        .map(c => ({ codigo: c.codigo, titulo: c.titulo }));
+    }
+
+    function renderPrevia(r) {
+      const contasPassivo = contasDePassivoDoPacote();
+      document.getElementById("resultado").innerHTML = `
+        <div class="card">
+          <div class="card-header"><h3 class="card-title">Prévia (nada foi gravado)</h3></div>
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">Contas novas</div><div class="kpi-value">${r.contasCriadas}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Contratos novos</div><div class="kpi-value">${r.contratosCriados}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Lançamentos novos</div><div class="kpi-value">${r.lancamentosCriados}</div>
+              <div class="kpi-sub">${r.lancamentosIgnorados} já existentes serão ignorados</div></div>
+          </div>
+          <h4 style="margin:12px 0 8px">Patrimônio líquido de abertura por titular</h4>
+          <div class="table-wrap"><table><thead><tr><th>Titular</th><th class="num">PL (2.3.1.01)</th></tr></thead><tbody>
+            ${r.aberturas.map(a => `<tr><td>${badgeTitular(a.titularidade)}</td><td class="num">${formatMoney(a.patrimonioLiquido)}</td></tr>`).join("")}
+          </tbody></table></div>
+          <h4 style="margin:12px 0 8px">Contratos — confirme a conta contábil de cada um</h4>
+          <div class="table-wrap"><table><thead><tr><th>Credor</th><th>Contrato</th><th>Titular</th><th class="num">Saldo</th><th>Conta</th></tr></thead><tbody>
+            ${r.contratos.map((c, i) => `<tr>
+              <td>${escapeHtml(c.credor)}${c.jaExistia ? " <small>(já cadastrado)</small>" : ""}</td>
+              <td>${escapeHtml(c.numeroContrato)}</td><td>${badgeTitular(c.titularidade)}</td><td class="num">${formatMoney(c.saldoDevedor)}</td>
+              <td><select class="form-control conta-contrato" data-indice="${i}" ${c.jaExistia ? "disabled" : ""}>
+                ${contasPassivo.map(p => `<option value="${p.codigo}" ${p.codigo === c.codigoConta ? "selected" : ""}>${escapeHtml(p.codigo)} — ${escapeHtml(p.titulo)}</option>`).join("")}
+              </select></td></tr>`).join("")}
+          </tbody></table></div>
+          <div style="margin-top:16px;text-align:right">
+            <button type="button" class="btn btn-success" id="btnConfirmar">Confirmar carga</button>
+          </div>
+        </div>`;
+      document.getElementById("btnConfirmar").addEventListener("click", confirmar);
+    }
+
+    async function confirmar() {
+      document.querySelectorAll(".conta-contrato").forEach(sel => {
+        pacote.inventarioPassivos[Number(sel.dataset.indice)].codigoConta = sel.value;
+      });
+      const r = await tentar(() => api("/importacao/pacote-carga-inicial", { method: "POST", body: pacote }));
+      if (!r) return;
+      document.getElementById("resultado").innerHTML = `
+        <div class="alert-box alert-success">Carga concluída: ${r.contasCriadas} contas, ${r.contratosCriados} contratos e
+          ${r.lancamentosCriados} lançamentos criados (${r.lancamentosIgnorados} ignorados por já existirem).
+          Confira o <a href="relatorios.html">Balanço Patrimonial de abertura</a>.</div>`;
+      toast("Carga inicial gravada.");
+    }
+  </script>
+</body>
+</html>

@@ -1,53 +1,147 @@
+/* Layout comum (topbar + menu lateral), modal, toast e formatadores. */
+
+const ROTAS = [
+  { id: "painel", titulo: "🏠 Painel Principal", href: "index.html" },
+  { id: "cadastros", titulo: "📝 Cadastros", href: "pages/cadastros.html" },
+  { id: "lancamentos", titulo: "💳 Lançamentos", href: "pages/lancamentos.html" },
+  { id: "relatorios", titulo: "📈 Relatórios", href: "pages/relatorios.html" },
+  { id: "importacao", titulo: "🔄 Importação", href: "pages/importacao.html" }
+];
+
+const TITULARES = ["RAFAEL", "MARISA", "COMUM"];
+
+function raizDoSite() {
+  return window.location.pathname.includes("/pages/") ? "../" : "";
+}
+
+function montarLayout(rotaAtiva, contexto) {
+  const raiz = raizDoSite();
+  document.body.insertAdjacentHTML("afterbegin", `
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="menu-toggle" id="btnMenuToggle" aria-label="Alternar menu">☰</button>
+        <a class="brand-logo" href="${raiz}index.html" style="text-decoration:none">
+          <span class="brand-badge">SCF</span><span>Sistema Contábil Familiar</span>
+        </a>
+        <span class="topbar-divider">|</span>
+        <span class="topbar-context">${escapeHtml(contexto)}</span>
+      </div>
+      <div class="topbar-right no-print" id="topbarRight"></div>
+    </header>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Navegação</div>
+        ${ROTAS.map(r => `<a class="nav-item ${r.id === rotaAtiva ? "active" : ""}" style="text-decoration:none;display:block"
+            href="${raiz}${r.href}">${r.titulo}</a>`).join("")}
+        <div class="sidebar-footer">
+          <strong>Exercício Base: 2027</strong><br />
+          Titulares: <em>RAFAEL</em>, <em>MARISA</em>, <em>COMUM</em>
+        </div>
+      </aside>
+      <main class="main-content" id="mainContent"></main>
+    </div>
+    <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 class="modal-title" id="modalTitle"></h3>
+          <button type="button" class="modal-close" id="modalClose" aria-label="Fechar">✕</button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-footer" id="modalFooter"></div>
+      </div>
+    </div>
+    <div class="toast-container" id="toastContainer"></div>`);
+  document.getElementById("btnMenuToggle").addEventListener("click", () =>
+    document.getElementById("sidebar").classList.toggle("open"));
+  document.getElementById("modalClose").addEventListener("click", fecharModal);
+  document.getElementById("modalBackdrop").addEventListener("click", e => {
+    if (e.target.id === "modalBackdrop") fecharModal();
+  });
+  return document.getElementById("mainContent");
+}
+
+function abrirModal({ titulo, corpo, rodape }) {
+  document.getElementById("modalTitle").textContent = titulo;
+  document.getElementById("modalBody").innerHTML = corpo;
+  document.getElementById("modalFooter").innerHTML = rodape ||
+    `<button type="button" class="btn" onclick="fecharModal()">Fechar</button>`;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function fecharModal() {
+  document.getElementById("modalBackdrop").classList.remove("open");
+}
+
+function toast(mensagem, tipo = "info") {
+  const el = document.createElement("div");
+  el.className = "toast";
+  if (tipo === "erro") el.style.borderLeft = "4px solid var(--danger-text)";
+  el.textContent = mensagem;
+  document.getElementById("toastContainer").appendChild(el);
+  setTimeout(() => el.remove(), tipo === "erro" ? 7000 : 3500);
+}
+
+/** Executa uma ação assíncrona mostrando o erro do backend num toast. */
+async function tentar(acao) {
+  try {
+    return await acao();
+  } catch (e) {
+    toast(e.message, "erro");
+    return undefined;
+  }
+}
 
 function formatMoney(value) {
-    if (value === null || value === undefined) return 'R$ 0,00';
-    const num = typeof value === 'string' ? parseFloat(value) : value;
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(num || 0);
+  const num = typeof value === "string" ? parseFloat(value) : value;
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(num || 0);
 }
 
 function formatDateBR(dataString) {
-    if (!dataString) return '';
-    const dataLimpa = dataString.split('T')[0];
-    const partes = dataLimpa.split('-');
-    if (partes.length < 3) return dataString; 
-    return `${partes[2]}/${partes[1]}/${partes[0]}`;
+  if (!dataString) return "";
+  const [a, m, d] = dataString.split("T")[0].split("-");
+  return `${d}/${m}/${a}`;
 }
 
-function formatDateFile(dataString) {
-    if (!dataString) return '';
-    const dataLimpa = dataString.split('T')[0];
-    const partes = dataLimpa.split('-');
-    return `${partes[2]}-${partes[1]}-${partes[0]}`;
+function hojeISO() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
-function getQueryParam(name) {
-    const url = new URL(window.location.href);
-    return url.searchParams.get(name);
+function primeiroDiaDoMes(iso) {
+  return iso.slice(0, 8) + "01";
 }
 
+function ultimoDiaDoMes(iso) {
+  const [a, m] = iso.split("-").map(Number);
+  return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
+}
+
+/** Aceita "1.234,56", "1234,56" e "1234.56". */
 function parseNumber(value) {
-    if (value === null || value === undefined) return 0;
-    if (typeof value === 'number') return value;
-    let s = String(value).trim();
-    if (s.indexOf('.') !== -1 && s.indexOf(',') !== -1) {
-        s = s.replace(/\./g, '').replace(/,/g, '.');
-    } else {
-        const parts = s.split('.');
-        if (parts.length > 1 && parts[parts.length-1].length === 3) {
-            s = s.replace(/\./g, '');
-        }
-        s = s.replace(/,/g, '.');
-    }
-    const n = parseFloat(s);
-    return isNaN(n) ? 0 : n;
+  if (value === null || value === undefined || value === "") return 0;
+  if (typeof value === "number") return value;
+  let s = String(value).trim();
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  const n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
 }
 
 function escapeHtml(str) {
-    if (str === null || str === undefined) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+  if (str === null || str === undefined) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function badgeTitular(t) {
+  if (!t) return "";
+  return `<span class="badge badge-${t.toLowerCase()}">${t}</span>`;
+}
+
+function opcoesTitular(selecionado, incluirConsolidado = false) {
+  const lista = incluirConsolidado ? ["CONSOLIDADO", ...TITULARES] : TITULARES;
+  return lista.map(t => `<option value="${t}" ${t === selecionado ? "selected" : ""}>${t}</option>`).join("");
+}
+
+function opcoesConta(contas, selecionadoId) {
+  return contas.map(c => `<option value="${c.id}" ${c.id === selecionadoId ? "selected" : ""}>${escapeHtml(c.codigo)} — ${escapeHtml(c.titulo)}</option>`).join("");
 }

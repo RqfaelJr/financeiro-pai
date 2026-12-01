@@ -1,274 +1,138 @@
-const statusEl = document.getElementById('status');
-const tableBody = document.querySelector('#lancamentosTable tbody');
+/* Lançamentos em partidas dobradas: lista por período e modal composto (N débitos × N créditos). */
 
-const endpoint = `${API_BASE_URL}/lancamentos/buscar`;
+const main = montarLayout("lancamentos", "Lançamentos");
+let contasLancaveis = [];
+let lancamentos = [];
+let titularEditadoAMao = false;
 
-let allData = [];
-const pageSize = 10;
-let currentPage = 1;
+const hoje = hojeISO();
+main.innerHTML = `
+  <div class="page-header">
+    <div><h1 class="page-title">Lançamentos</h1>
+      <p class="page-subtitle">Escrituração em partidas dobradas — a soma dos débitos precisa igualar a dos créditos</p></div>
+    <button type="button" class="btn btn-primary" onclick="modalLancamento()">+ Novo lançamento</button>
+  </div>
+  <div class="card">
+    <div class="filters-row">
+      <div class="form-group"><label>De</label><input type="date" class="form-control" id="fInicio" value="${primeiroDiaDoMes(hoje)}" /></div>
+      <div class="form-group"><label>Até</label><input type="date" class="form-control" id="fFim" value="${ultimoDiaDoMes(hoje)}" /></div>
+      <div class="form-group"><label>&nbsp;</label><button type="button" class="btn" onclick="renderLista()">Filtrar</button></div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Data</th><th>Histórico</th><th>Titular</th><th>Débitos</th><th>Créditos</th><th class="num">Valor</th><th>Origem</th><th></th></tr></thead>
+      <tbody id="corpoLista"></tbody>
+    </table></div>
+  </div>`;
 
-let globalChecks = {
-    ativoNegativo: false,
-    passivoNegativo: false,
-    receitasNegativo: false,
-    despesasNegativo: false,
-    comparativoErrado: false
-};
-
-function renderPagination() {
-    const containerId = 'paginationContainer';
-    let container = document.getElementById(containerId);
-    if (!container) {
-        container = document.createElement('div');
-        container.id = containerId;
-        container.className = 'mt-3 d-flex justify-content-center gap-2';
-        document.querySelector('.table-container').appendChild(container);
-    }
-    container.innerHTML = '';
-
-    const totalPages = Math.max(1, Math.ceil(allData.length / pageSize));
-
-    const prev = document.createElement('button');
-    prev.className = 'btn btn-sm btn-outline-secondary';
-    prev.textContent = 'Anterior';
-    prev.disabled = currentPage === 1;
-    prev.onclick = () => { currentPage = Math.max(1, currentPage - 1); renderPage(); };
-    container.appendChild(prev);
-
-    for (let i = 1; i <= totalPages; i++) {
-        const btn = document.createElement('button');
-        btn.className = 'btn btn-sm ' + (i === currentPage ? 'btn-primary' : 'btn-outline-primary');
-        btn.textContent = String(i);
-        btn.onclick = () => { currentPage = i; renderPage(); };
-        container.appendChild(btn);
-    }
-
-    const next = document.createElement('button');
-    next.className = 'btn btn-sm btn-outline-secondary';
-    next.textContent = 'Próxima';
-    next.disabled = currentPage >= totalPages;
-    next.onclick = () => { currentPage = Math.min(totalPages, currentPage + 1); renderPage(); };
-    container.appendChild(next);
+async function carregar() {
+  [contasLancaveis, lancamentos] = await Promise.all([api("/contas", { params: { lancaveis: true } }), api("/lancamentos")]);
+  renderLista();
 }
 
-function renderGlobalChecks() {
-    const containerId = 'globalChecks';
-    let container = document.getElementById(containerId);
-    if (!container) {
-        container = document.createElement('div');
-        container.id = containerId;
-        container.className = 'mb-2';
-        const tableCard = document.querySelector('.table-container');
-        if (tableCard) tableCard.insertBefore(container, tableCard.firstChild.nextSibling);
-    }
-
-    const parts = [];
-    if (globalChecks.ativoNegativo) parts.push('<span class="badge bg-danger me-1">Ativo Negativo</span>');
-    if (globalChecks.passivoNegativo) parts.push('<span class="badge bg-danger me-1">Passivo Negativo</span>');
-    if (globalChecks.receitasNegativo) parts.push('<span class="badge bg-warning text-dark me-1">Receitas Negativas</span>');
-    if (globalChecks.despesasNegativo) parts.push('<span class="badge bg-warning text-dark me-1">Despesas Negativas</span>');
-    if (globalChecks.comparativoErrado) parts.push('<span class="badge bg-secondary me-1">Comparativo Errado</span>');
-
-    container.innerHTML = parts.length ? `<div class="mb-2">${parts.join(' ')}</div>` : '';
+function renderLista() {
+  const inicio = document.getElementById("fInicio").value;
+  const fim = document.getElementById("fFim").value;
+  const filtrados = lancamentos.filter(l => (!inicio || l.data >= inicio) && (!fim || l.data <= fim));
+  const lado = (l, n) => l.partidas.filter(p => p.natureza === n)
+    .map(p => `${escapeHtml(p.codigoConta)} <small>${formatMoney(p.valor)}</small>`).join("<br>");
+  document.getElementById("corpoLista").innerHTML = filtrados.map(l => `
+    <tr>
+      <td>${formatDateBR(l.data)}</td>
+      <td>${escapeHtml(l.historico)}${l.idExterno ? `<br><small>${escapeHtml(l.idExterno)}</small>` : ""}</td>
+      <td>${badgeTitular(l.titularidade)}</td>
+      <td>${lado(l, "D")}</td><td>${lado(l, "C")}</td>
+      <td class="num">${formatMoney(l.valor)}</td>
+      <td><small>${l.origem}</small></td>
+      <td class="acoes">${l.origem === "ABERTURA" ? "<small>edite pelo saldo inicial</small>" : `
+        <button type="button" class="btn btn-sm" onclick="modalLancamento(${l.id})">Editar</button>
+        <button type="button" class="btn btn-sm btn-danger-soft" onclick="excluir(${l.id})">Excluir</button>`}</td>
+    </tr>`).join("") || `<tr><td colspan="8">Nenhum lançamento no período.</td></tr>`;
 }
 
-function renderPage() {
-    const start = (currentPage - 1) * pageSize;
-    const pageItems = allData.slice(start, start + pageSize);
-    tableBody.innerHTML = '';
-
-    if (!pageItems.length) {
-        tableBody.innerHTML = `<tr><td colspan="6" class="text-center">Nenhum lançamento nesta página</td></tr>`;
-        return;
-    } 
-
-    pageItems.forEach(item => {
-        const tr = document.createElement('tr');
-        const descricaoText = item.descricao ?? '';
-
-        const flags = [];
-        if (item.ativoNegativo) flags.push({ label: 'Ativo Neg.', cls: 'badge bg-danger' });
-        if (item.passivoNegativo) flags.push({ label: 'Passivo Neg.', cls: 'badge bg-danger' });
-        if (item.receitasNegativo) flags.push({ label: 'Receitas Neg.', cls: 'badge bg-warning text-dark' });
-        if (item.despesasNegativo) flags.push({ label: 'Despesas Neg.', cls: 'badge bg-warning text-dark' });
-        if (item.comparativoErrado) flags.push({ label: 'Comparativo Errado', cls: 'badge bg-secondary' });
-
-        const flagContainer = document.createElement('div');
-        flagContainer.className = 'mt-1';
-        flags.forEach(f => {
-            const span = document.createElement('span');
-            span.className = f.cls + ' me-1';
-            span.textContent = f.label;
-            flagContainer.appendChild(span);
-        });
-
-        tr.innerHTML = `
-            <td>${item.id ?? ''}</td>
-            <td>${formatDateBR(item.data ?? item.createdAt ?? '')}</td>
-            <td>${item.debito ?? ''}</td>
-            <td>${item.credito ?? ''}</td>
-            <td>
-                <div>${descricaoText}</div>
-            </td>
-            <td class="text-end">${formatMoney(item.valor ?? item.amount ?? 0)}</td>
-        `;
-
-        if (flags.length > 0) {
-            const hasDanger = flags.some(f => f.cls.includes('bg-danger'));
-            tr.classList.add(hasDanger ? 'table-danger' : 'table-warning');
-
-            const descricaoCell = tr.children[4];
-            descricaoCell.appendChild(flagContainer);
-        }
-
-        tableBody.appendChild(tr);
-    });
-
-    renderPagination();
+function modalLancamento(id) {
+  const l = lancamentos.find(x => x.id === id);
+  titularEditadoAMao = Boolean(l);
+  abrirModal({
+    titulo: l ? "Editar lançamento" : "Novo lançamento",
+    corpo: `
+      <div class="grid-2">
+        <div class="form-group"><label>Data de competência</label><input type="date" class="form-control" id="mData" value="${l ? l.data : hoje}" /></div>
+        <div class="form-group"><label>Titular</label>
+          <select class="form-control" id="mTitular" onchange="titularEditadoAMao = true">${opcoesTitular(l ? l.titularidade : "COMUM")}</select></div>
+        <div class="form-group"><label>Categoria</label><input class="form-control" id="mCategoria" value="${escapeHtml(l ? l.categoria : "")}" /></div>
+        <div class="form-group"><label>Histórico</label><input class="form-control" id="mHistorico" value="${escapeHtml(l ? l.historico : "")}" /></div>
+      </div>
+      <h4 style="margin:12px 0 8px">Partidas</h4>
+      <div id="linhasPartidas"></div>
+      <button type="button" class="btn btn-sm" onclick="adicionarLinha()">+ Linha</button>
+      <div class="totais-partidas" id="totais"></div>`,
+    rodape: `<button type="button" class="btn" onclick="fecharModal()">Cancelar</button>
+             <button type="button" class="btn btn-primary" id="btnSalvar" onclick="salvar(${l ? l.id : "null"})">Salvar</button>`
+  });
+  const partidas = l ? l.partidas : [{ natureza: "D" }, { natureza: "C" }];
+  partidas.forEach(p => adicionarLinha(p));
+  atualizarTotais();
 }
 
-
-function setStatusLoading() {
-    statusEl.innerHTML = `<div class="alert alert-info p-2">Carregando lançamentos...</div>`;
+function adicionarLinha(p = { natureza: "D" }) {
+  const div = document.createElement("div");
+  div.className = "partida-row";
+  if (p.contratoId) div.dataset.contratoId = p.contratoId;
+  div.innerHTML = `
+    <select class="form-control p-conta"><option value="">Conta…</option>${opcoesConta(contasLancaveis, p.contaId)}</select>
+    <select class="form-control p-natureza"><option value="D" ${p.natureza === "D" ? "selected" : ""}>Débito</option>
+      <option value="C" ${p.natureza === "C" ? "selected" : ""}>Crédito</option></select>
+    <input class="form-control p-valor" placeholder="0,00" value="${p.valor ?? ""}" />
+    <button type="button" class="btn btn-sm btn-danger-soft" title="Remover linha">✕</button>`;
+  div.querySelector("button").addEventListener("click", () => { div.remove(); atualizarTotais(); });
+  div.querySelectorAll("select, input").forEach(el => el.addEventListener("input", atualizarTotais));
+  div.querySelector(".p-conta").addEventListener("change", e => sugerirTitular(Number(e.target.value)));
+  document.getElementById("linhasPartidas").appendChild(div);
 }
 
-function setStatusError(message) {
-    statusEl.innerHTML = `<div class="alert alert-danger p-2">${message}</div>`;
+function sugerirTitular(contaId) {
+  const conta = contasLancaveis.find(c => c.id === contaId);
+  if (!titularEditadoAMao && conta && conta.titularidadeSugerida) {
+    document.getElementById("mTitular").value = conta.titularidadeSugerida;
+  }
 }
 
-function clearStatus() { statusEl.innerHTML = ''; }
-
-
-
-async function loadLancamentos() {
-    setStatusLoading();
-    tableBody.innerHTML = '';
-    try {
-        const res = await fetch(endpoint);
-        if (!res.ok) throw new Error(`Erro ${res.status}`);
-        const data = await res.json();
-        
-        if (data && typeof data === 'object' && !Array.isArray(data)) {
-            allData = Array.isArray(data.lancamentos) ? data.lancamentos : [];
-            globalChecks.ativoNegativo = !!data.ativoNegativo;
-            globalChecks.passivoNegativo = !!data.passivoNegativo;
-            globalChecks.receitasNegativo = !!data.receitasNegativo;
-            globalChecks.despesasNegativo = !!data.despesasNegativo;
-            globalChecks.comparativoErrado = !!data.comparativoErrado;
-        } else {
-            allData = Array.isArray(data) ? data : [];
-            globalChecks = { ativoNegativo:false, passivoNegativo:false, receitasNegativo:false, despesasNegativo:false, comparativoErrado:false };
-        }
-
-        if (!allData.length) {
-            tableBody.innerHTML = `<tr><td colspan="6" class="text-center">Nenhum lançamento encontrado</td></tr>`;
-            clearStatus();
-            return;
-        }
-        currentPage = 1;
-        renderGlobalChecks();
-        renderPage();
-        clearStatus();
-    } catch (err) {
-        setStatusError('Falha ao carregar lançamentos: ' + err.message);
-        tableBody.innerHTML = `<tr><td colspan="6" class="text-center text-danger">Erro ao obter dados</td></tr>`;
-    }
+function lerPartidas() {
+  return [...document.querySelectorAll("#linhasPartidas .partida-row")].map(r => ({
+    contaId: Number(r.querySelector(".p-conta").value) || null,
+    natureza: r.querySelector(".p-natureza").value,
+    valor: parseNumber(r.querySelector(".p-valor").value),
+    contratoId: r.dataset.contratoId ? Number(r.dataset.contratoId) : null
+  }));
 }
 
-document.getElementById('btnRefresh').addEventListener('click', loadLancamentos);
-
-loadLancamentos();
-
-
-const formCadastrar = document.getElementById('formCadastrarLancamento');
-if (formCadastrar) {
-    formCadastrar.addEventListener('submit', async function (e) {
-        e.preventDefault();
-        const fd = new FormData(formCadastrar);
-        const payload = {
-            debito: fd.get('debito'),
-            credito: fd.get('credito'),
-            data: fd.get('data'),
-            descricao: fd.get('descricao'),
-            valor: parseFloat(fd.get('valor') || 0)
-        };
-
-        try {
-            setStatusLoading();
-            const res = await fetch(`${API_BASE_URL}/lancamentos/criar`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-            if (!res.ok) throw new Error(`Erro ${res.status}`);
-
-            const modalEl = document.getElementById('cadastrarModal');
-            const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
-            modal.hide();
-
-            formCadastrar.reset();
-            await loadLancamentos(); 
-            
-            statusEl.innerHTML = `<div class="alert alert-success p-2">Lançamento cadastrado com sucesso.</div>`;
-            setTimeout(clearStatus, 2500);
-        } catch (err) {
-            setStatusError('Falha ao cadastrar lançamento: ' + err.message);
-        }
-    });
+function atualizarTotais() {
+  const partidas = lerPartidas();
+  const soma = n => partidas.filter(p => p.natureza === n).reduce((s, p) => s + p.valor, 0);
+  const d = Math.round(soma("D") * 100), c = Math.round(soma("C") * 100);
+  const valido = d > 0 && d === c && partidas.every(p => p.contaId && p.valor > 0);
+  document.getElementById("totais").innerHTML = `
+    <span>Débitos: <strong>${formatMoney(d / 100)}</strong></span>
+    <span>Créditos: <strong>${formatMoney(c / 100)}</strong></span>
+    <span class="badge ${valido ? "badge-success" : "badge-danger"}">${valido ? "Equilibrado ✓" : `Diferença ${formatMoney((d - c) / 100)}`}</span>`;
+  document.getElementById("btnSalvar").disabled = !valido;
 }
 
-const resourceNames = ['ativos','passivos','despesas','receitas','patrimonios-liquidos'];
-
-async function fetchResourceList(resource) {
-    try {
-        const res = await fetch(`${API_BASE_URL}/${resource}/buscar`);
-        if (!res.ok) throw new Error(`Erro ${res.status}`);
-        const data = await res.json();
-        return Array.isArray(data) ? data : [];
-    } catch (err) {
-        console.error('Erro ao buscar', resource, err);
-        return [];
-    }
+async function salvar(id) {
+  const body = {
+    data: document.getElementById("mData").value,
+    titularidade: document.getElementById("mTitular").value,
+    categoria: document.getElementById("mCategoria").value,
+    historico: document.getElementById("mHistorico").value,
+    partidas: lerPartidas()
+  };
+  const ok = await tentar(() => id ? api(`/lancamentos/${id}`, { method: "PUT", body }) : api("/lancamentos", { method: "POST", body }));
+  if (ok) { fecharModal(); toast("Lançamento salvo."); carregar(); }
 }
 
-async function populateAccountSelects() {
-    const debitoSelect = document.getElementById('debito');
-    const creditoSelect = document.getElementById('credito');
-    if (!debitoSelect || !creditoSelect) return;
-
-    debitoSelect.querySelectorAll('option:not([value=""])').forEach(o => o.remove());
-    creditoSelect.querySelectorAll('option:not([value=""])').forEach(o => o.remove());
-
-    const promises = resourceNames.map(r => fetchResourceList(r));
-    const results = await Promise.all(promises);
-
-    const combined = [];
-    results.forEach((arr, idx) => {
-        const resource = resourceNames[idx];
-        arr.forEach(item => {
-            const id = item.id ?? item.codigo;
-            if (id === undefined || id === null) return;
-            const label = item.nome ?? item.descricao ?? item.tipo ?? String(id);
-            combined.push({ id: String(id), label: `${label} (${resource.replace(/s$/, '')})`, resource });
-        });
-    });
-
-    combined.forEach(entry => {
-        const opt1 = document.createElement('option');
-        opt1.value = entry.id;
-        opt1.textContent = entry.label;
-        debitoSelect.appendChild(opt1);
-
-        const opt2 = document.createElement('option');
-        opt2.value = entry.id;
-        opt2.textContent = entry.label;
-        creditoSelect.appendChild(opt2);
-    });
+async function excluir(id) {
+  const ok = await tentar(async () => { await api(`/lancamentos/${id}`, { method: "DELETE" }); return true; });
+  if (ok) { toast("Lançamento excluído."); carregar(); }
 }
 
-const modalEl = document.getElementById('cadastrarModal');
-if (modalEl) {
-    modalEl.addEventListener('show.bs.modal', function () {
-        populateAccountSelects();
-    });
-}
+tentar(carregar);

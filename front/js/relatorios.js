@@ -1,111 +1,143 @@
-document.addEventListener('DOMContentLoaded', function () {
-    
-    const tipoSel = document.getElementById('tipoConta');
-    const contaSel = document.getElementById('contaSelect');
-    
-    if (tipoSel && contaSel) {
-        tipoSel.addEventListener('change', function () {
-            const tipo = this.value;
-            contaSel.innerHTML = '<option value="">Carregando...</option>';
-            contaSel.disabled = true;
+/* Balancete, Razão e Balanço Patrimonial com filtro de titularidade e período. */
 
-            fetch(`${API_BASE_URL}/${tipo}/buscar`) 
-                .then(r => r.json())
-                .then(contas => {
-                    contaSel.innerHTML = '<option value="" selected disabled>Selecione a conta</option>';
-                    contas.forEach(c => {
-                        const opt = document.createElement('option');
-                        opt.value = c.id; 
-                        opt.textContent = c.nome;
-                        opt.dataset.nome = c.nome; 
-                        contaSel.appendChild(opt);
-                    });
-                    contaSel.disabled = false;
-                })
-                .catch(err => {
-                    console.error(err);
-                    contaSel.innerHTML = '<option value="">Erro ao carregar</option>';
-                });
-        });
-    }
+const main = montarLayout("relatorios", "Relatórios");
+let relatorio = "bp";
+let contas = [];
 
-    setupFormRedirect('razaoForm', 'razaoError', (formData) => {
-        const contaId = document.getElementById('contaSelect').value;
-        const contaOption = document.getElementById('contaSelect').options[document.getElementById('contaSelect').selectedIndex];
-        const contaNome = contaOption ? contaOption.dataset.nome : '';
-        const tipoConta = document.getElementById('tipoConta').value; 
+const hoje = hojeISO();
+main.innerHTML = `
+  <div class="page-header">
+    <div><h1 class="page-title">Relatórios</h1>
+      <p class="page-subtitle">Visões por titular (Rafael, Marisa, Comum) fecham sozinhas; Consolidado soma as três.</p></div>
+    <button type="button" class="btn no-print" onclick="window.print()">🖨 Imprimir / PDF</button>
+  </div>
+  <div class="tabs-bar no-print">
+    <button type="button" class="tab-btn active" data-rel="bp">Balanço Patrimonial</button>
+    <button type="button" class="tab-btn" data-rel="balancete">Balancete</button>
+    <button type="button" class="tab-btn" data-rel="razao">Razão</button>
+  </div>
+  <div class="card no-print">
+    <div class="filters-row">
+      <div class="form-group"><label>Titularidade</label><select class="form-control" id="fTitular">${opcoesTitular("CONSOLIDADO", true)}</select></div>
+      <div class="form-group" id="grupoInicio"><label>De</label><input type="date" class="form-control" id="fInicio" value="2027-01-01" /></div>
+      <div class="form-group"><label id="rotuloFim">Até</label><input type="date" class="form-control" id="fFim" value="${hoje}" /></div>
+      <div class="form-group" id="grupoConta"><label>Conta</label><select class="form-control" id="fConta"></select></div>
+      <div class="form-group"><label>&nbsp;</label><button type="button" class="btn btn-primary" onclick="emitir()">Emitir</button></div>
+    </div>
+  </div>
+  <div id="saida"></div>`;
 
-        return `razao.html?id=${contaId}&contaNome=${encodeURIComponent(contaNome)}&type=${tipoConta}&start=${formData.start}&end=${formData.end}`;
-    });
+main.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => {
+  relatorio = b.dataset.rel;
+  main.querySelectorAll(".tab-btn").forEach(x => x.classList.toggle("active", x === b));
+  ajustarFiltros();
+  emitir();
+}));
 
-    setupFormRedirect('dreForm', 'dreError', (formData) => {
-        return `dre.html?start=${formData.start}&end=${formData.end}`;
-    }, 'startDateDRE', 'endDateDRE');
-
-    setupFormRedirect('balanceteForm', 'balanceteError', (formData) => {
-        return `balancete.html?start=${formData.start}&end=${formData.end}`;
-    }, 'startDateBalancete', 'endDateBalancete');
-
-    setupFormRedirectSingleDate('periodoForm', 'periodoError', (formData) => {
-        return `balancopatrimonial.html?date=${formData.date}`;
-    }, 'date');
-
-});
-
-function setupFormRedirect(formId, errorId, urlBuilderFn, startInputId = 'startDateRazao', endInputId = 'endDateRazao') {
-    const form = document.getElementById(formId);
-    if (!form) return;
-
-    form.addEventListener('submit', function(e) {
-        e.preventDefault();
-        const errorEl = document.getElementById(errorId);
-        if(errorEl) errorEl.textContent = '';
-
-        const start = document.getElementById(startInputId)?.value || document.getElementById('startDateRazao')?.value;
-        const end = document.getElementById(endInputId)?.value || document.getElementById('endDateRazao')?.value;
-
-        if (!start || !end) {
-            if(errorEl) errorEl.textContent = "Preencha o período completo.";
-            return;
-        }
-        if (start > end) {
-            if(errorEl) errorEl.textContent = "Data início maior que data fim.";
-            return;
-        }
-
-        const modalEl = form.closest('.modal');
-        if (modalEl) {
-            const modalInstance = bootstrap.Modal.getInstance(modalEl);
-            if(modalInstance) modalInstance.hide();
-        }
-
-        window.location.href = urlBuilderFn({ start, end });
-    });
+function ajustarFiltros() {
+  document.getElementById("grupoInicio").style.display = relatorio === "bp" ? "none" : "";
+  document.getElementById("grupoConta").style.display = relatorio === "razao" ? "" : "none";
+  document.getElementById("rotuloFim").textContent = relatorio === "bp" ? "Posição em" : "Até";
 }
 
-function setupFormRedirectSingleDate(formId, errorId, urlBuilderFn, dateInputId = 'date') {
-    const form = document.getElementById(formId);
-    if (!form) return;
-
-    form.addEventListener('submit', function(e) {
-        e.preventDefault();
-
-        const errorEl = document.getElementById(errorId);
-        if (errorEl) errorEl.textContent = '';
-
-        const date = document.getElementById(dateInputId)?.value;
-
-        if (!date) {
-            if (errorEl) errorEl.textContent = "Selecione uma data.";
-            return;
-        }
-
-        const modalEl = form.closest('.modal');
-        if (modalEl) {
-            const modalInstance = bootstrap.Modal.getInstance(modalEl);
-            if (modalInstance) modalInstance.hide();
-        }
-
-        window.location.href = urlBuilderFn({ date });
-    });
+function filtros() {
+  return {
+    titularidade: document.getElementById("fTitular").value,
+    inicio: document.getElementById("fInicio").value,
+    fim: document.getElementById("fFim").value
+  };
 }
+
+function selo(ok, textoOk, textoErro) {
+  return `<span class="badge ${ok ? "badge-success" : "badge-danger"}">${ok ? textoOk : textoErro}</span>`;
+}
+
+async function emitir() {
+  const f = filtros();
+  const saida = document.getElementById("saida");
+  if (relatorio === "bp") {
+    const bp = await tentar(() => api("/relatorios/bp", { params: { data: f.fim, titularidade: f.titularidade } }));
+    if (bp) saida.innerHTML = renderBp(bp, f);
+  } else if (relatorio === "balancete") {
+    const b = await tentar(() => api("/relatorios/balancete", { params: f }));
+    if (b) saida.innerHTML = renderBalancete(b, f);
+  } else {
+    const conta = document.getElementById("fConta").value;
+    const r = await tentar(() => api("/relatorios/razao", { params: { ...f, conta } }));
+    if (r) saida.innerHTML = renderRazao(r, f);
+  }
+}
+
+function linhasBalanco(linhas) {
+  return linhas.map(l => `<tr><td class="nivel-${l.nivel}">${escapeHtml(l.codigo)}</td>
+    <td class="nivel-${l.nivel}">${escapeHtml(l.titulo)}</td><td class="num">${formatMoney(l.valor)}</td></tr>`).join("");
+}
+
+function renderBp(bp, f) {
+  return `<div class="card">
+    <div class="card-header"><h3 class="card-title">Balanço Patrimonial em ${formatDateBR(bp.data)} — ${f.titularidade}</h3>
+      ${selo(bp.equilibrado, "EQUILIBRADO ✓ Ativo = Passivo + PL", "NÃO FECHA ✗")}</div>
+    <div class="grid-2">
+      <div class="table-wrap"><table>
+        <thead><tr><th colspan="2">ATIVO</th><th class="num">R$</th></tr></thead>
+        <tbody>${linhasBalanco(bp.ativo)}</tbody>
+        <tfoot><tr><th colspan="2">Total do Ativo</th><th class="num">${formatMoney(bp.totalAtivo)}</th></tr></tfoot>
+      </table></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th colspan="2">PASSIVO</th><th class="num">R$</th></tr></thead>
+        <tbody>${linhasBalanco(bp.passivo)}
+          <tr><th colspan="2">Total do Passivo</th><th class="num">${formatMoney(bp.totalPassivo)}</th></tr>
+          <tr><th colspan="3">PATRIMÔNIO LÍQUIDO</th></tr>
+          ${linhasBalanco(bp.patrimonioLiquido)}
+          <tr><td></td><td>Resultado de exercícios anteriores</td><td class="num">${formatMoney(bp.resultadoExerciciosAnteriores)}</td></tr>
+          <tr><td></td><td>Resultado do exercício</td><td class="num">${formatMoney(bp.resultadoExercicio)}</td></tr>
+        </tbody>
+        <tfoot>
+          <tr><th colspan="2">Total do Patrimônio Líquido</th><th class="num">${formatMoney(bp.totalPatrimonioLiquido)}</th></tr>
+          <tr><th colspan="2">Passivo + PL</th><th class="num">${formatMoney(bp.totalPassivo + bp.totalPatrimonioLiquido)}</th></tr>
+        </tfoot>
+      </table></div>
+    </div></div>`;
+}
+
+function renderBalancete(b, f) {
+  const linhas = b.linhas.filter(l => l.saldoAnterior || l.debitos || l.creditos || l.saldoFinal);
+  return `<div class="card">
+    <div class="card-header"><h3 class="card-title">Balancete de ${formatDateBR(b.inicio)} a ${formatDateBR(b.fim)} — ${f.titularidade}</h3>
+      ${selo(b.equilibrado, "Débitos = Créditos ✓", "Débitos ≠ Créditos ✗")}</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Código</th><th>Conta</th><th class="num">Saldo anterior</th><th class="num">Débitos</th><th class="num">Créditos</th><th class="num">Saldo final</th></tr></thead>
+      <tbody>${linhas.map(l => `<tr>
+        <td class="nivel-${l.nivel}">${escapeHtml(l.codigo)}</td><td class="nivel-${l.nivel}">${escapeHtml(l.titulo)}</td>
+        <td class="num">${formatMoney(l.saldoAnterior)}</td><td class="num">${formatMoney(l.debitos)}</td>
+        <td class="num">${formatMoney(l.creditos)}</td><td class="num">${formatMoney(l.saldoFinal)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><th colspan="3">Totais do período (contas analíticas)</th>
+        <th class="num">${formatMoney(b.totalDebitos)}</th><th class="num">${formatMoney(b.totalCreditos)}</th><th></th></tr></tfoot>
+    </table></div></div>`;
+}
+
+function renderRazao(r, f) {
+  return `<div class="card">
+    <div class="card-header"><h3 class="card-title">Razão ${escapeHtml(r.codigo)} — ${escapeHtml(r.titulo)} (${f.titularidade})</h3></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Data</th><th>Histórico</th><th>Titular</th><th>Contrapartida</th><th class="num">Débito</th><th class="num">Crédito</th><th class="num">Saldo</th></tr></thead>
+      <tbody>
+        <tr><td>${formatDateBR(r.inicio)}</td><td colspan="5"><strong>Saldo inicial</strong></td><td class="num"><strong>${formatMoney(r.saldoInicial)}</strong></td></tr>
+        ${r.linhas.map(l => `<tr><td>${formatDateBR(l.data)}</td><td>${escapeHtml(l.historico)}</td><td>${badgeTitular(l.titularidade)}</td>
+          <td>${escapeHtml(l.contrapartida)}</td>
+          <td class="num">${l.natureza === "D" ? formatMoney(l.valor) : ""}</td><td class="num">${l.natureza === "C" ? formatMoney(l.valor) : ""}</td>
+          <td class="num">${formatMoney(l.saldo)}</td></tr>`).join("")}
+        <tr><td>${formatDateBR(r.fim)}</td><td colspan="5"><strong>Saldo final</strong></td><td class="num"><strong>${formatMoney(r.saldoFinal)}</strong></td></tr>
+      </tbody>
+    </table></div></div>`;
+}
+
+async function iniciar() {
+  contas = await api("/contas");
+  document.getElementById("fConta").innerHTML = contas
+    .map(c => `<option value="${escapeHtml(c.codigo)}">${escapeHtml(c.codigo)} — ${escapeHtml(c.titulo)}</option>`).join("");
+  ajustarFiltros();
+  await emitir();
+}
+
+tentar(iniciar);

@@ -55,6 +55,7 @@ class ContratoControllerTest {
                         """.formatted(banco.getId())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.origem").value("PAGAMENTO_PARCELA"))
-                .andExpect(jsonPath("$.partidas.length()").value(3));
+                .andExpect(jsonPath("$.partidas.length()").value(3))
+                .andExpect(jsonPath("$.partidas[0].contratoId").value(id));
     }
 }
