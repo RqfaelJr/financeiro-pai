@@ -1,0 +1,26 @@
+package junior.rafael.financeiro.response;
+
+import junior.rafael.financeiro.domain.conta.TipoConta;
+import junior.rafael.financeiro.domain.lancamento.Titularidade;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+public record BalancoPatrimonialResponse(
+        LocalDate data,
+        Titularidade titularidade,
+        List<LinhaBalanco> ativo,
+        List<LinhaBalanco> passivo,
+        List<LinhaBalanco> patrimonioLiquido,
+        BigDecimal resultadoExerciciosAnteriores,
+        BigDecimal resultadoExercicio,
+        BigDecimal totalAtivo,
+        BigDecimal totalPassivo,
+        BigDecimal totalPatrimonioLiquido,
+        boolean equilibrado
+) {
+
+    public record LinhaBalanco(String codigo, String titulo, TipoConta tipo, int nivel, BigDecimal valor) {
+    }
+}

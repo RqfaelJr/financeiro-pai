@@ -1,0 +1,55 @@
+package junior.rafael.financeiro.relatorio;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import junior.rafael.financeiro.IntegrationTest;
+import junior.rafael.financeiro.importacao.ImportacaoService;
+import junior.rafael.financeiro.importacao.PacoteCargaInicial;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.io.InputStream;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@IntegrationTest
+@AutoConfigureMockMvc
+class RelatorioControllerTest {
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    ImportacaoService importacaoService;
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @BeforeEach
+    void carga() throws Exception {
+        try (InputStream in = getClass().getResourceAsStream("/carga/pacote-carga-inicial-2027.json")) {
+            importacaoService.importar(objectMapper.readValue(in, PacoteCargaInicial.class), false);
+        }
+    }
+
+    @Test
+    void emiteBalanceteRazaoEBalancoComFiltroDeTitularidade() throws Exception {
+        mvc.perform(get("/api/v1/relatorios/balancete")
+                        .param("inicio", "2027-01-01").param("fim", "2027-01-31").param("titularidade", "MARISA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titularidade").value("MARISA"))
+                .andExpect(jsonPath("$.equilibrado").value(true));
+
+        mvc.perform(get("/api/v1/relatorios/razao")
+                        .param("conta", "1.1.1.01").param("inicio", "2027-01-01").param("fim", "2027-01-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.linhas.length()").value(4));
+
+        mvc.perform(get("/api/v1/relatorios/bp").param("data", "2027-01-31").param("titularidade", "CONSOLIDADO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titularidade").doesNotExist())
+                .andExpect(jsonPath("$.equilibrado").value(true));
+    }
+}
