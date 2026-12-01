@@ -1,14 +1,10 @@
 package junior.rafael.financeiro.controller;
 
-import junior.rafael.financeiro.domain.Base;
-import junior.rafael.financeiro.domain.Lancamento;
-import junior.rafael.financeiro.repository.BaseRepository;
-import junior.rafael.financeiro.repository.LancamentoRepository;
 import junior.rafael.financeiro.request.LancamentoRequest;
-import junior.rafael.financeiro.response.BuscaLancamentoResponse;
 import junior.rafael.financeiro.response.LancamentoResponse;
-import junior.rafael.financeiro.service.VerificaIncosistenciaService;
+import junior.rafael.financeiro.service.LancamentoService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -20,52 +16,30 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LancamentoController {
 
-    private final LancamentoRepository lancamentoRepository;
-    private final BaseRepository baseRepository;
+    private final LancamentoService lancamentoService;
 
-    private final VerificaIncosistenciaService verificaIncosistenciaService;
-
-    @GetMapping("/buscar")
-    public ResponseEntity<BuscaLancamentoResponse> get() {
-
-        List<Lancamento> lancamentos = lancamentoRepository.findAllOrdenado();
-
-        Boolean passivoNegativo = verificaIncosistenciaService.verificaPassivoNegativo();
-        Boolean ativoNegativo = verificaIncosistenciaService.verificaAtivoNegativo();
-        Boolean receitaNegativa = verificaIncosistenciaService.verificaReceitaNegativa();
-        Boolean despesaNegativa = verificaIncosistenciaService.verificaDespesaNegativa();
-        Boolean comparativoErrado = verificaIncosistenciaService.verificaPassivoXPatrimonioLiquido();
-
-        BuscaLancamentoResponse response = new BuscaLancamentoResponse(
-                lancamentos.stream().map(LancamentoResponse::fromEntity).toList(),
-                ativoNegativo,
-                passivoNegativo,
-                receitaNegativa,
-                despesaNegativa,
-                comparativoErrado
-        );
-        return ResponseEntity.ok(response);
+    @GetMapping
+    @Transactional(readOnly = true)
+    public List<LancamentoResponse> listar() {
+        return lancamentoService.listar().stream().map(LancamentoResponse::fromEntity).toList();
     }
 
+    @PostMapping
     @Transactional
-    @PostMapping("/criar")
-    public ResponseEntity<LancamentoResponse> post(@RequestBody LancamentoRequest request) {
+    public ResponseEntity<LancamentoResponse> criar(@RequestBody LancamentoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(LancamentoResponse.fromEntity(lancamentoService.criar(request)));
+    }
 
-        Base debito = baseRepository.findById(request.debito())
-                .orElseThrow(() -> new IllegalArgumentException("Base de débito não encontrada"));
+    @PutMapping("/{id}")
+    @Transactional
+    public LancamentoResponse editar(@PathVariable Long id, @RequestBody LancamentoRequest request) {
+        return LancamentoResponse.fromEntity(lancamentoService.editar(id, request));
+    }
 
-        Base credito = baseRepository.findById(request.credito())
-                .orElseThrow(() -> new IllegalArgumentException("Base de crédito não encontrada"));
-
-        Lancamento lancamento = new Lancamento(request, debito, credito);
-        lancamento = lancamentoRepository.save(lancamento);
-
-        Boolean passivoNegativo = verificaIncosistenciaService.verificaPassivoNegativo();
-        Boolean ativoNegativo = verificaIncosistenciaService.verificaAtivoNegativo();
-        Boolean receitaNegativa = verificaIncosistenciaService.verificaReceitaNegativa();
-        Boolean despesaNegativa = verificaIncosistenciaService.verificaDespesaNegativa();
-        Boolean comparativoErrado = verificaIncosistenciaService.verificaPassivoXPatrimonioLiquido();
-
-        return ResponseEntity.ok(new LancamentoResponse(lancamento, ativoNegativo, passivoNegativo, receitaNegativa, despesaNegativa, comparativoErrado));
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> excluir(@PathVariable Long id) {
+        lancamentoService.excluir(id);
+        return ResponseEntity.noContent().build();
     }
 }

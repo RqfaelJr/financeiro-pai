@@ -1,14 +1,16 @@
 package junior.rafael.financeiro.request;
 
-import java.math.BigDecimal;
+import junior.rafael.financeiro.domain.lancamento.Titularidade;
+
 import java.time.LocalDate;
+import java.util.List;
 
 public record LancamentoRequest(
-
-        Long debito,
-        Long credito,
         LocalDate data,
-        String descricao,
-        BigDecimal valor
+        String historico,
+        Titularidade titularidade,
+        String categoria,
+        String idExterno,
+        List<PartidaRequest> partidas
 ) {
 }
