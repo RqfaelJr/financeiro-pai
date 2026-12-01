@@ -1,0 +1,25 @@
+package junior.rafael.financeiro.request;
+
+import junior.rafael.financeiro.domain.contrato.StatusContrato;
+import junior.rafael.financeiro.domain.lancamento.Titularidade;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+/** saldoDevedorInicial só é lido na criação; na edição é ignorado. */
+public record ContratoRequest(
+        String credor,
+        String numeroContrato,
+        Long contaId,
+        Titularidade titularidade,
+        BigDecimal valorOriginal,
+        BigDecimal saldoDevedorInicial,
+        BigDecimal valorParcela,
+        Integer parcelasAVencer,
+        BigDecimal taxaMensal,
+        LocalDate inicioCarencia,
+        StatusContrato status,
+        LocalDate dataContratacao,
+        String justificativaNorma1
+) {
+}

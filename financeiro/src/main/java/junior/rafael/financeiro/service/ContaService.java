@@ -59,6 +59,13 @@ public class ContaService {
         return contaRepository.save(conta);
     }
 
+    /** Busca a conta pelo código; se não existir, cria como analítica (usado para contas padrão do sistema). */
+    @Transactional
+    public Conta obterOuCriar(String codigo, String titulo, ClassificacaoDfc classificacaoDfc) {
+        return contaRepository.findByCodigo(codigo)
+                .orElseGet(() -> criar(new ContaRequest(codigo, titulo, classificacaoDfc, null, null)));
+    }
+
     @Transactional
     public Conta editar(Long id, ContaRequest request) {
         Conta conta = buscar(id);

@@ -1,6 +1,7 @@
 package junior.rafael.financeiro.service;
 
 import junior.rafael.financeiro.domain.conta.Conta;
+import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
 import junior.rafael.financeiro.domain.lancamento.Lancamento;
 import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
@@ -8,6 +9,7 @@ import junior.rafael.financeiro.domain.lancamento.Partida;
 import junior.rafael.financeiro.exception.RecursoNaoEncontradoException;
 import junior.rafael.financeiro.exception.RegraContabilException;
 import junior.rafael.financeiro.repository.ContaRepository;
+import junior.rafael.financeiro.repository.ContratoPassivoRepository;
 import junior.rafael.financeiro.repository.LancamentoRepository;
 import junior.rafael.financeiro.request.LancamentoRequest;
 import junior.rafael.financeiro.request.PartidaRequest;
@@ -25,6 +27,7 @@ public class LancamentoService {
 
     private final LancamentoRepository lancamentoRepository;
     private final ContaRepository contaRepository;
+    private final ContratoPassivoRepository contratoRepository;
 
     @Transactional(readOnly = true)
     public List<Lancamento> listar() {
@@ -92,7 +95,10 @@ public class LancamentoService {
         }
 
         List<Partida> partidas = linhas.stream()
-                .map(p -> new Partida(contaLancavel(p.contaId()), p.natureza(), p.valor()))
+                .map(p -> {
+                    Conta conta = contaLancavel(p.contaId());
+                    return new Partida(conta, p.natureza(), p.valor(), contrato(p.contratoId(), conta));
+                })
                 .toList();
 
         BigDecimal debitos = soma(partidas, Natureza.D);
@@ -112,6 +118,18 @@ public class LancamentoService {
                     "A conta " + conta.getCodigo() + " não recebe lançamentos (sintética ou inativa)");
         }
         return conta;
+    }
+
+    private ContratoPassivo contrato(Long contratoId, Conta conta) {
+        if (contratoId == null) {
+            return null;
+        }
+        if (conta.classe() != 2) {
+            throw new RegraContabilException("CONTRATO_EM_CONTA_INVALIDA",
+                    "Só partidas em contas de passivo podem ser vinculadas a contrato (conta " + conta.getCodigo() + ")");
+        }
+        return contratoRepository.findById(contratoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Contrato " + contratoId + " não encontrado"));
     }
 
     private static BigDecimal soma(List<Partida> partidas, Natureza natureza) {

@@ -1,6 +1,7 @@
 package junior.rafael.financeiro.repository;
 
 import junior.rafael.financeiro.domain.conta.Conta;
+import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
 import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.lancamento.Partida;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -23,4 +24,12 @@ public interface PartidaRepository extends JpaRepository<Partida, Long> {
             """)
     BigDecimal debitosMenosCreditos(@Param("codigo") String codigo, @Param("prefixo") String prefixo,
                                     @Param("debito") Natureza debito, @Param("ate") LocalDate ate);
+
+    /** Σ créditos − Σ débitos das partidas vinculadas ao contrato. */
+    @Query("""
+            select coalesce(sum(case when p.natureza = :debito then -p.valor else p.valor end), 0)
+            from Partida p
+            where p.contrato = :contrato
+            """)
+    BigDecimal creditosMenosDebitos(@Param("contrato") ContratoPassivo contrato, @Param("debito") Natureza debito);
 }

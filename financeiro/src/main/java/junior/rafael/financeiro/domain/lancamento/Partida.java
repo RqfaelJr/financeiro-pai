@@ -2,6 +2,7 @@ package junior.rafael.financeiro.domain.lancamento;
 
 import jakarta.persistence.*;
 import junior.rafael.financeiro.domain.conta.Conta;
+import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -36,9 +37,15 @@ public class Partida {
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal valor;
 
-    public Partida(Conta conta, Natureza natureza, BigDecimal valor) {
+    /** Contrato de passivo cujo saldo devedor esta partida movimenta (opcional). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "contrato_id")
+    private ContratoPassivo contrato;
+
+    public Partida(Conta conta, Natureza natureza, BigDecimal valor, ContratoPassivo contrato) {
         this.conta = conta;
         this.natureza = natureza;
         this.valor = valor;
+        this.contrato = contrato;
     }
 }
