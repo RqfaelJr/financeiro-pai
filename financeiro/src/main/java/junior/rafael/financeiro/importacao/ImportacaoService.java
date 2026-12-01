@@ -1,0 +1,270 @@
+package junior.rafael.financeiro.importacao;
+
+import junior.rafael.financeiro.domain.conta.ClassificacaoDfc;
+import junior.rafael.financeiro.domain.conta.Conta;
+import junior.rafael.financeiro.domain.conta.Regime;
+import junior.rafael.financeiro.domain.contrato.StatusContrato;
+import junior.rafael.financeiro.domain.lancamento.Natureza;
+import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
+import junior.rafael.financeiro.domain.lancamento.Titularidade;
+import junior.rafael.financeiro.exception.RegraContabilException;
+import junior.rafael.financeiro.importacao.ImportacaoResultado.AberturaResumo;
+import junior.rafael.financeiro.importacao.ImportacaoResultado.ContratoPrevia;
+import junior.rafael.financeiro.importacao.PacoteCargaInicial.ContaImportada;
+import junior.rafael.financeiro.importacao.PacoteCargaInicial.ContratoImportado;
+import junior.rafael.financeiro.importacao.PacoteCargaInicial.LancamentoImportado;
+import junior.rafael.financeiro.repository.ContaRepository;
+import junior.rafael.financeiro.repository.ContratoPassivoRepository;
+import junior.rafael.financeiro.repository.LancamentoRepository;
+import junior.rafael.financeiro.request.ContaRequest;
+import junior.rafael.financeiro.request.ContratoRequest;
+import junior.rafael.financeiro.request.LancamentoRequest;
+import junior.rafael.financeiro.request.PartidaRequest;
+import junior.rafael.financeiro.service.AberturaService;
+import junior.rafael.financeiro.service.ContaService;
+import junior.rafael.financeiro.service.ContratoService;
+import junior.rafael.financeiro.service.LancamentoService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.math.BigDecimal;
+import java.text.Normalizer;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Importa o pacote de carga inicial do protótipo: plano de contas, abertura por titular,
+ * inventário de passivos e lançamentos. Tudo numa transação; a simulação é revertida ao final.
+ */
+@Service
+public class ImportacaoService {
+
+    private final ContaService contaService;
+    private final ContaRepository contaRepository;
+    private final AberturaService aberturaService;
+    private final ContratoService contratoService;
+    private final ContratoPassivoRepository contratoRepository;
+    private final LancamentoService lancamentoService;
+    private final LancamentoRepository lancamentoRepository;
+    private final TransactionTemplate transacao;
+    private final TransactionTemplate transacaoSimulada;
+
+    public ImportacaoService(ContaService contaService, ContaRepository contaRepository, AberturaService aberturaService,
+                             ContratoService contratoService, ContratoPassivoRepository contratoRepository,
+                             LancamentoService lancamentoService, LancamentoRepository lancamentoRepository,
+                             PlatformTransactionManager transactionManager) {
+        this.contaService = contaService;
+        this.contaRepository = contaRepository;
+        this.aberturaService = aberturaService;
+        this.contratoService = contratoService;
+        this.contratoRepository = contratoRepository;
+        this.lancamentoService = lancamentoService;
+        this.lancamentoRepository = lancamentoRepository;
+        this.transacao = new TransactionTemplate(transactionManager);
+        this.transacaoSimulada = new TransactionTemplate(transactionManager);
+        this.transacaoSimulada.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    public ImportacaoResultado importar(PacoteCargaInicial pacote, boolean simular) {
+        if (simular) {
+            return transacaoSimulada.execute(status -> {
+                ImportacaoResultado resultado = executar(pacote, true);
+                status.setRollbackOnly();
+                return resultado;
+            });
+        }
+        return transacao.execute(status -> executar(pacote, false));
+    }
+
+    private ImportacaoResultado executar(PacoteCargaInicial pacote, boolean simulacao) {
+        List<ContaImportada> plano = contasDasClasses1a4(pacote);
+        List<ContratoImportado> inventario = Objects.requireNonNullElse(pacote.inventarioPassivos(), List.of());
+        validarContratosContraPassivo(plano, inventario);
+
+        int contasCriadas = importarContas(plano);
+        List<AberturaResumo> aberturas = importarAberturas(plano);
+        List<ContratoPrevia> contratos = new ArrayList<>();
+        int contratosCriados = importarContratos(inventario, dataBase(pacote), contratos);
+
+        int lancamentosCriados = 0;
+        int ignorados = 0;
+        for (LancamentoImportado l : Objects.requireNonNullElse(pacote.lancamentosIniciais(), List.<LancamentoImportado>of())) {
+            if (l.idExterno() != null && lancamentoRepository.existsByIdExterno(l.idExterno())) {
+                ignorados++;
+                continue;
+            }
+            lancamentoService.criar(new LancamentoRequest(l.dataCompetencia(), l.descricao(), titularidade(l.titularidade()),
+                    l.categoria(), l.idExterno(), List.of(
+                    new PartidaRequest(contaPorTexto(l.contaDebito()).getId(), Natureza.D, l.valor()),
+                    new PartidaRequest(contaPorTexto(l.contaCredito()).getId(), Natureza.C, l.valor()))),
+                    OrigemLancamento.IMPORTACAO);
+            lancamentosCriados++;
+        }
+        return new ImportacaoResultado(simulacao, contasCriadas, contratosCriados, lancamentosCriados, ignorados, aberturas, contratos);
+    }
+
+    /** O total dos contratos precisa bater com o passivo exigível (2.1 + 2.2) do plano de contas. */
+    private static void validarContratosContraPassivo(List<ContaImportada> plano, List<ContratoImportado> inventario) {
+        BigDecimal exigivel = plano.stream()
+                .filter(c -> c.codigo().startsWith("2.1.") || c.codigo().startsWith("2.2."))
+                .map(c -> valor(c.saldoInicial()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal contratos = inventario.stream()
+                .map(c -> valor(c.saldoDevedor()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (exigivel.compareTo(contratos) != 0) {
+            throw new RegraContabilException("CONTRATOS_DIVERGENTES_DO_PASSIVO",
+                    "Soma dos contratos (" + contratos + ") difere do passivo exigível do plano de contas (" + exigivel + ")");
+        }
+    }
+
+    private int importarContas(List<ContaImportada> plano) {
+        int criadas = 0;
+        for (ContaImportada c : plano) {
+            if (contaRepository.findByCodigo(c.codigo()).isEmpty()) {
+                contaService.criar(new ContaRequest(c.codigo(), c.titulo(), dfc(c.classificacaoDfc()), regime(c.regime()),
+                        titularidade(c.titularidade())));
+                criadas++;
+            }
+        }
+        return criadas;
+    }
+
+    private List<AberturaResumo> importarAberturas(List<ContaImportada> plano) {
+        Map<Titularidade, Map<Conta, BigDecimal>> porTitular = new EnumMap<>(Titularidade.class);
+        for (Titularidade t : Titularidade.values()) {
+            porTitular.put(t, new LinkedHashMap<>());
+        }
+        plano.stream()
+                .filter(c -> c.codigo().startsWith("1.") || c.codigo().startsWith("2.1.") || c.codigo().startsWith("2.2."))
+                .filter(c -> valor(c.saldoInicial()).signum() != 0)
+                .forEach(c -> porTitular.get(titularidade(c.titularidade()))
+                        .put(contaRepository.findByCodigo(c.codigo()).orElseThrow(), c.saldoInicial()));
+
+        List<AberturaResumo> resumos = new ArrayList<>();
+        porTitular.forEach((titular, saldos) -> {
+            BigDecimal pl = aberturaService.regravar(titular, saldos);
+            if (!saldos.isEmpty()) {
+                resumos.add(new AberturaResumo(titular, pl));
+            }
+        });
+        return resumos;
+    }
+
+    private int importarContratos(List<ContratoImportado> inventario, LocalDate dataBase, List<ContratoPrevia> previas) {
+        int criados = 0;
+        for (ContratoImportado c : inventario) {
+            String codigoConta = c.codigoConta() != null ? c.codigoConta() : contaSugerida(c);
+            boolean existe = c.contrato() != null && contratoRepository.existsByNumeroContrato(c.contrato());
+            previas.add(new ContratoPrevia(c.credor(), c.contrato(), titularidade(c.titularidade()), c.saldoDevedor(),
+                    codigoConta, existe));
+            if (existe) {
+                continue;
+            }
+            Conta conta = contaPorCodigo(codigoConta);
+            contratoService.criar(new ContratoRequest(c.credor(), c.contrato(), conta.getId(), titularidade(c.titularidade()),
+                    c.saldoDevedor(), c.saldoDevedor(), c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(),
+                    mes(c.inicioCarencia()), StatusContrato.valueOf(c.status()), dataBase, null));
+            criados++;
+        }
+        return criados;
+    }
+
+    /** Sugestão inicial de conta para cada contrato; o usuário confirma ou troca na prévia. */
+    static String contaSugerida(ContratoImportado c) {
+        String credor = normalizar(c.credor());
+        if ("ATRASADO_ACORDO".equals(c.status())) {
+            return "2.1.3.01";
+        }
+        if (credor.contains("magalu")) {
+            return "2.1.2.03";
+        }
+        if (credor.contains("nubank")) {
+            return "2.1.2.02";
+        }
+        if (credor.contains("ourocard")) {
+            return "2.1.2.01";
+        }
+        if ("MARISA".equals(c.titularidade())) {
+            return "2.1.1.02";
+        }
+        return "2.1.1.01";
+    }
+
+    private Conta contaPorTexto(String texto) {
+        return contaPorCodigo(texto == null ? "" : texto.trim().split("\\s+")[0]);
+    }
+
+    private Conta contaPorCodigo(String codigo) {
+        return contaRepository.findByCodigo(codigo)
+                .orElseThrow(() -> new RegraContabilException("CONTA_INEXISTENTE", "Conta " + codigo + " não existe no plano de contas"));
+    }
+
+    private static List<ContaImportada> contasDasClasses1a4(PacoteCargaInicial pacote) {
+        return Objects.requireNonNullElse(pacote.planoContas(), List.<ContaImportada>of()).stream()
+                .filter(c -> c.codigo() != null && "1234".indexOf(c.codigo().charAt(0)) >= 0)
+                .toList();
+    }
+
+    private static LocalDate dataBase(PacoteCargaInicial pacote) {
+        return pacote.metadata() != null && pacote.metadata().dataBase() != null
+                ? pacote.metadata().dataBase()
+                : AberturaService.DATA_ABERTURA;
+    }
+
+    private static LocalDate mes(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        return LocalDate.parse(texto.length() == 7 ? texto + "-01" : texto);
+    }
+
+    private static ClassificacaoDfc dfc(String texto) {
+        String t = normalizar(texto);
+        if (t.contains("invest")) {
+            return ClassificacaoDfc.INVESTIMENTO;
+        }
+        if (t.contains("financ")) {
+            return ClassificacaoDfc.FINANCIAMENTO;
+        }
+        if (t.contains("operac")) {
+            return ClassificacaoDfc.OPERACIONAL;
+        }
+        return ClassificacaoDfc.NAO_SE_APLICA;
+    }
+
+    private static Regime regime(String texto) {
+        try {
+            return texto == null ? null : Regime.valueOf(texto.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static Titularidade titularidade(String texto) {
+        try {
+            return texto == null ? Titularidade.COMUM : Titularidade.valueOf(texto.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return Titularidade.COMUM;
+        }
+    }
+
+    private static BigDecimal valor(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
+    }
+
+    private static String normalizar(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        return Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+    }
+}

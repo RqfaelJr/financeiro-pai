@@ -2,6 +2,8 @@ package junior.rafael.financeiro.controller;
 
 import junior.rafael.financeiro.request.ContaRequest;
 import junior.rafael.financeiro.response.ContaResponse;
+import junior.rafael.financeiro.request.SaldoInicialRequest;
+import junior.rafael.financeiro.service.AberturaService;
 import junior.rafael.financeiro.service.ContaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,7 @@ import java.util.List;
 public class ContaController {
 
     private final ContaService contaService;
+    private final AberturaService aberturaService;
 
     @GetMapping
     @Transactional(readOnly = true)
@@ -40,6 +43,13 @@ public class ContaController {
     @PostMapping("/{id}/inativar")
     public ResponseEntity<Void> inativar(@PathVariable Long id) {
         contaService.inativar(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Saldo em 01/01/2027: regrava o lançamento de abertura do titular. */
+    @PutMapping("/{id}/saldo-inicial")
+    public ResponseEntity<Void> definirSaldoInicial(@PathVariable Long id, @RequestBody SaldoInicialRequest request) {
+        aberturaService.definirSaldoInicial(id, request.titularidade(), request.valor());
         return ResponseEntity.noContent().build();
     }
 
