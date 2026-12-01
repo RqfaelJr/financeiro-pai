@@ -1,0 +1,140 @@
+# Plano de Implementação — Sistema Contábil Familiar
+
+As decisões de arquitetura que fundamentam este plano estão no documento
+[Sistema Contábil Familiar — Decisões de Arquitetura](https://claude.ai/artifact/4NEuWKi7bMmYWh5iwA2bHC).
+
+- **Fase 1** — até 31/12/2026: operação mínima para a carga de 01/01/2027.
+- **Fase 2** — janeiro/2027: acompanhamento operacional, pronto para o 1º Rito Mensal (~31/01/2027).
+- **Fase 3** — fevereiro/2027 em diante: fechamento contábil e auditoria.
+
+---
+
+## Fase 1 — 01/12 a 31/12/2026
+
+A Fase 1 entrega a carga inicial, a escrituração diária, os contratos com Avalanche e os três
+relatórios que conferem a abertura. Cada tarefa só termina com os testes passando.
+
+| # | Tarefa | Janela | Depende de |
+|---|---|---|---|
+| 1 | Infraestrutura e base de testes | 01–02/12 | — |
+| 2 | Núcleo contábil: Conta, Lancamento, Partida | 03–09/12 | 1 |
+| 3 | Hierarquia e ciclo de vida das contas | 10–11/12 | 2 |
+| 4 | Contratos de passivo e Avalanche | 12–16/12 | 2 |
+| 5 | Importador da carga inicial | 17–21/12 | 3, 4 |
+| 6 | Balancete, Razão e BP | 22–26/12 | 2 |
+| 7 | Telas do frontend | 22–29/12 | 3–6 |
+| 8 | Ensaio geral da carga | 30–31/12 | 5–7 |
+
+### Task 1: Infraestrutura e base de testes
+
+- [ ] `docker-compose.yml`: portas como `127.0.0.1:8080:8080`, `127.0.0.1:80:80`, `127.0.0.1:5433:5432`; senha do Postgres lida de `.env`; `.env` no `.gitignore`
+- [ ] `SecurityConfig`: CORS só para `http://localhost` e `http://127.0.0.1`
+- [ ] `pom.xml`: `testcontainers` (`postgresql`, `junit-jupiter`) e `spring-boot-testcontainers` em escopo de teste
+- [ ] Classe base de teste de integração com `@SpringBootTest` + `@ServiceConnection PostgreSQLContainer("postgres:15-alpine")`
+- [ ] `@RestControllerAdvice`: `RegraContabilException` → 422 com `{codigo, mensagem}`; entidade não encontrada → 404
+- [ ] Apagar o volume `postgres_data` (banco zerado)
+
+**Pronto quando:** `mvn test` sobe o container e passa; o front só abre em localhost.
+
+### Task 2: Núcleo contábil
+
+Testes escritos primeiro, em `LancamentoServiceTest`:
+
+- [ ] Rejeita Σ D ≠ Σ C (422)
+- [ ] Rejeita partida com valor ≤ 0
+- [ ] Rejeita partida em conta sintética ou inativa
+- [ ] Rejeita lançamento sem pelo menos 1 D e 1 C
+- [ ] Aceita lançamento composto da folha: D 1.1.1.01 5.220,00 + D 1.2.2.01 362,90 + D 3.4.2.02 794,04 / C 4.1.1.01 6.376,94
+- [ ] Rejeita `idExterno` repetido
+
+Implementação:
+
+- [ ] Entidades `Conta`, `Lancamento`, `Partida` e enums (`Natureza`, `TipoConta`, `ClassificacaoDfc`, `Regime`, `StatusConta`, `Titularidade`, `OrigemLancamento`) no pacote `domain`
+- [ ] Constraints nas entidades: `codigo` e `idExterno` com `@Column(unique = true)`; `@Check` em `valor > 0` e natureza D/C
+- [ ] `ContaRepository`, `LancamentoRepository`; consulta de saldo por conta: `SUM(valor)` agrupado por conta e natureza, com filtros de período e titularidade
+- [ ] `LancamentoService.criar/editar/excluir` com as validações; `@Transactional`
+- [ ] `LancamentoController`: `GET/POST /api/v1/lancamentos`, `PUT/DELETE /api/v1/lancamentos/{id}`
+- [ ] Remover `Base`, `Ativo`, `Passivo`, `Receita`, `Despesa`, `PatrimonioLiquido`, seus enums, repositories, requests, responses, controllers, `PatrimonioLiquidoInitializer`, `VerificaIncosistenciaService`, `VerificaDisponibilidadeEmDeletar` e os services de relatório antigos
+
+**Pronto quando:** os 6 testes passam e o projeto compila sem nenhuma referência a `Base`.
+
+### Task 3: Hierarquia e ciclo de vida das contas
+
+- [ ] Teste: criar 1.1.1.01 gera 1, 1.1 e 1.1.1 como sintéticas, com os títulos de classe e grupo do Anexo I
+- [ ] Teste: conta com partidas não é excluída (422) e pode ser inativada; conta inativa some da lista de contas lançáveis
+- [ ] Teste: saldo de sintética = soma das analíticas filhas
+- [ ] `ContaService`: criar, editar (título, DFC, regime, sugestão de titularidade), inativar, excluir
+- [ ] Mapa fixo de títulos das sintéticas (classes 1–4 e seus grupos do Anexo I A1.1)
+- [ ] `ContaController`: `GET/POST /api/v1/contas`, `PUT/DELETE /api/v1/contas/{id}`, `POST /api/v1/contas/{id}/inativar`
+
+### Task 4: Contratos de passivo e Avalanche
+
+- [ ] Teste: saldo atual = inicial + créditos vinculados − débitos vinculados
+- [ ] Teste: pagar parcela com saldo 10.000,00, taxa 6,81% a.m., parcela 1.000,00 → juros 681,00 e amortização 319,00
+- [ ] Teste: ranking Avalanche ordena ATIVO por taxa decrescente; CARENCIA_FUTURA conta como ATIVO a partir de `inicioCarencia`; ATRASADO_ACORDO em bloco separado
+- [ ] Teste: ajuste de deságio gera D passivo / C 4.3.2.01 e reduz o saldo do contrato
+- [ ] Teste: `PUT` no contrato não altera `saldoDevedorInicial`
+- [ ] Teste (Norma 1): contrato criado com data após 01/01/2027 sem justificativa → 422 (enquanto o orçamento não existir, toda criação pós-carga exige justificativa)
+- [ ] Entidade `ContratoPassivo`, `ContratoService`, `ContratoController`: `GET/POST /api/v1/contratos`, `GET /api/v1/contratos/avalanche`, `POST /api/v1/contratos/{id}/pagamentos`, `POST /api/v1/contratos/{id}/ajustes`
+- [ ] Valores de pagamento sugeridos e editáveis: o endpoint aceita juros e amortização informados
+
+### Task 5: Importador da carga inicial
+
+- [ ] Exportar do protótipo o "Pacote Carga Inicial Completo (JSON)" e guardá-lo em `src/test/resources` como fixture
+- [ ] Teste: importar a fixture cria as analíticas, as sintéticas, um lançamento de abertura por titular e os contratos
+- [ ] Teste: BP de abertura fecha (Ativo = Passivo + PL) em cada titular e no consolidado
+- [ ] Teste: importar duas vezes não duplica nada (`idExterno` e código de conta)
+- [ ] Teste: soma dos saldos iniciais dos contratos de uma conta diferente do saldo de abertura da conta → 422 e nada gravado
+- [ ] Teste: lançamento com `"1.1.1.01 - Banco do Brasil — Conta Corrente"` é lido pelo código antes de `" - "`
+- [ ] `ImportacaoService`: ignora `orcamentoAnual2027`, `projecaoTrienalAFO`, `dataCaixa`, `tipo` e `dentroDoPlano`; classes 5 a 8 ignoradas; tudo numa transação
+- [ ] `POST /api/v1/importacao/pacote-carga-inicial?simular=true` devolve a prévia (contas, aberturas, contratos com conta sugerida) sem gravar; sem `simular`, recebe a prévia revisada e grava
+- [ ] Edição de saldo inicial de conta regrava o lançamento de abertura do titular
+
+### Task 6: Balancete, Razão e BP
+
+- [ ] Teste: Balancete com Σ débitos = Σ créditos; saldo anterior, débitos, créditos e saldo final por conta, com sintéticas somando filhas
+- [ ] Teste: Razão de uma conta com saldo inicial do período calculado desde o primeiro lançamento (sem data fixa)
+- [ ] Teste: BP em uma data, com o resultado do exercício (classes 3 e 4) dentro do PL
+- [ ] Teste: cada filtro (RAFAEL, MARISA, COMUM, CONSOLIDADO) fecha sozinho e a soma dos três titulares = consolidado
+- [ ] `RelatorioController`: `GET /api/v1/relatorios/{balancete|razao|bp}?titularidade=&inicio=&fim=&conta=`
+
+### Task 7: Telas do frontend
+
+- [ ] Copiar do protótipo as variáveis CSS, cards, tabelas e modais para `front/css`
+- [ ] `api.js` apontando para `/api/v1`; tratamento de 422 mostrando a mensagem
+- [ ] Cadastros: árvore do plano de contas (criar, editar, inativar, excluir, saldo inicial) e contratos com ranking Avalanche, Pagar parcela e Ajuste/Acordo
+- [ ] Lançamentos: modal composto (N linhas D/C, total D e C ao vivo, salvar só habilitado quando iguais), titularidade sugerida pela conta, lista simples por período
+- [ ] Importação: upload do JSON, prévia com contratos editáveis, confirmar
+- [ ] Relatórios: Balancete, Razão e BP com filtros de titularidade e período
+- [ ] Painel principal: menu Cadastros, Lançamentos, Relatórios, Importação
+
+### Task 8: Ensaio geral
+
+- [ ] Zerar o banco, subir via `docker compose`, importar o pacote do protótipo
+- [ ] Conferir o BP de abertura: Previdência 1.2.2.01 R$ 377.720,93; Biz 1.2.1.01 R$ 14.380,00; passivo exigível total R$ 334.841,18
+- [ ] Lançar a folha de janeiro (composta) e um pagamento de parcela; conferir Balancete e Razão
+- [ ] Repetir o processo do zero para garantir que é reproduzível
+
+**Pronto quando:** em 01/01/2027 o banco está carregado e o BP de abertura fecha em todas as visões.
+
+---
+
+## Fase 2 — janeiro/2027
+
+- [ ] **Orçamento 2027:** `ItemOrcamento` e `AlteracaoOrcamentaria`; tela com grade de 12 meses por conta e titular; botão "replicar mês 1 para os 12 meses"; linhas PARCELA_DIVIDA calculadas dos contratos ATIVO e CARENCIA_FUTURA (ATRASADO_ACORDO fora); testes do "ano cheio" da Renegociação BB (R$ 1.390,90 a partir de mai/2027) e do fim do Consignado Marisa em dez/2027
+- [ ] **Fechamento mensal:** `PeriodoFechado`; botão Fechar mês na tela de Relatórios; bloqueio de edição e exclusão em mês fechado; estorno (`POST /api/v1/lancamentos/{id}/estorno`); reabertura com justificativa
+- [ ] **Norma 3:** endpoint de consumo do teto VARIAVEL do mês; aviso amarelo em 80% e vermelho em 100% no modal de lançamento, sem bloquear
+- [ ] **Norma 1:** criação de contrato após a carga exige item PARCELA_DIVIDA no orçamento ou justificativa registrada
+- [ ] **Filtros da lista de lançamentos:** período, titularidade, conta (débito ou crédito) e busca textual no histórico
+- [ ] **Radar M/M+1/M+2 no painel principal:** saldo do caixa livre 1.1.1.x sem VA; mês M = max(previsto, realizado) por item; M+1 e M+2 = previsto; semáforo verde/amarelo/vermelho pelo acumulado; corte sugerido = |déficit| ÷ 3; botão Receita Ideal; alerta separado com o total ATRASADO_ACORDO; simulador no front, sem gravar
+- [ ] **DRE:** VPD e VPA com numeração hierárquica (1.1, 1.2, 2.1…), filtros de titularidade e periodicidade (mês, trimestre, ano)
+
+## Fase 3 — fevereiro/2027 em diante
+
+- [ ] **BO:** receitas previstas × realizadas e despesas fixadas × realizadas, com indicador BALANCEADO
+- [ ] **BF:** ingressos × dispêndios e variação do caixa, com indicador EQUILIBRADO
+- [ ] **DFC:** movimentos das contas 1.1.1.x classificados pela DFC da contrapartida (operacional, investimento, financiamento), conciliados com o BF (CONCILIADO)
+- [ ] **Projeção trienal AFO (2027–2029):** taxas de reajuste configuráveis; parcelas derivadas dos contratos; Simulador de Impacto Trienal para novos projetos
+- [ ] **Exportação:** `GET /api/v1/exportacao/pacote-auditoria?exercicio=2027` em JSON e CSVs individuais (Balancete, BP, BO, BF, DFC, Razão, Previsto × Realizado)
+- [ ] **Importações adicionais:** CSVs individuais (separador `;`) e layout de 10 colunas da aba Realizado
+- [ ] **Orçamento 2028:** carga no encerramento de 2027
