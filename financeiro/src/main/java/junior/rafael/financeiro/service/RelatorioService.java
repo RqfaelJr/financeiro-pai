@@ -97,7 +97,7 @@ public class RelatorioService {
         BigDecimal totalPl = ate.daArvore("2.3").saldo(NaturezaConta.CREDORA).add(resultadoAnterior).add(resultadoExercicio);
 
         return new BalancoPatrimonialResponse(data, titularidade, ativo, passivo, pl, resultadoAnterior, resultadoExercicio,
-                totalAtivo, totalPassivo, totalPl, totalAtivo.compareTo(totalPassivo.add(totalPl)) == 0);
+                totalAtivo, totalPassivo, totalPl, totalPassivo.add(totalPl), totalAtivo.compareTo(totalPassivo.add(totalPl)) == 0);
     }
 
     /** VPA (classe 4) − VPD (classe 3). */

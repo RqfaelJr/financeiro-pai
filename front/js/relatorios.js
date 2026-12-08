@@ -94,7 +94,7 @@ function renderBp(bp, f) {
         </tbody>
         <tfoot>
           <tr><th colspan="2">Total do Patrimônio Líquido</th><th class="num">${formatMoney(bp.totalPatrimonioLiquido)}</th></tr>
-          <tr><th colspan="2">Passivo + PL</th><th class="num">${formatMoney(bp.totalPassivo + bp.totalPatrimonioLiquido)}</th></tr>
+          <tr><th colspan="2">Passivo + PL</th><th class="num">${formatMoney(bp.totalPassivoEPatrimonioLiquido)}</th></tr>
         </tfoot>
       </table></div>
     </div></div>`;

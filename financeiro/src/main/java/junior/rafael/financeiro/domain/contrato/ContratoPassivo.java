@@ -7,6 +7,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Check;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -16,6 +17,7 @@ import java.time.LocalDate;
  * (saldoDevedorInicial) e depois sai das partidas vinculadas ao contrato.
  */
 @Entity
+@Check(constraints = "saldo_devedor_inicial >= 0 and taxa_mensal >= 0 and parcelasavencer >= 0")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -33,6 +35,16 @@ public class ContratoPassivo {
     @ManyToOne(optional = false)
     @JoinColumn(name = "conta_id")
     private Conta conta;
+
+    /** Conta em que o saldo devedor inicial entra na abertura; não muda com a reclassificação. */
+    @Setter(AccessLevel.NONE)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "conta_inicial_id", updatable = false)
+    private Conta contaInicial;
+
+    /** id do contrato no pacote de carga (ex.: DIV-01), chave da reimportação. */
+    @Column(unique = true)
+    private String idExterno;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -64,8 +76,10 @@ public class ContratoPassivo {
 
     private String justificativaNorma1;
 
-    public ContratoPassivo(BigDecimal saldoDevedorInicial) {
+    public ContratoPassivo(BigDecimal saldoDevedorInicial, Conta conta) {
         this.saldoDevedorInicial = saldoDevedorInicial;
+        this.conta = conta;
+        this.contaInicial = conta;
     }
 
     /** Conta como ativo para o Avalanche: ATIVO, ou em carência cujo início já chegou. */

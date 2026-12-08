@@ -196,7 +196,7 @@ function modalContrato(id) {
       <div class="grid-2">
         <div class="form-group"><label>Credor</label><input class="form-control" id="mCredor" value="${escapeHtml(c ? c.credor : "")}" /></div>
         <div class="form-group"><label>Nº do contrato</label><input class="form-control" id="mNumero" value="${escapeHtml(c ? c.numeroContrato : "")}" /></div>
-        <div class="form-group"><label>Conta contábil</label><select class="form-control" id="mConta">${opcoesConta(contasDePassivo(), c && c.contaId)}</select></div>
+        <div class="form-group"><label>Conta contábil</label><select class="form-control" id="mConta"${c ? " disabled title='A conta só muda por Ajuste/Acordo → Reclassificação'" : ""}>${opcoesConta(contasDePassivo(), c && c.contaId)}</select></div>
         <div class="form-group"><label>Titular</label><select class="form-control" id="mTitular">${opcoesTitular(c ? c.titularidade : "RAFAEL")}</select></div>
         <div class="form-group"><label>Saldo devedor inicial (R$)</label>
           <input class="form-control" id="mSaldo" value="${c ? c.saldoDevedorInicial : ""}" ${c ? "readonly title='Depois de criado, o saldo só muda por pagamento ou Ajuste/Acordo'" : ""} /></div>
@@ -207,7 +207,8 @@ function modalContrato(id) {
         <div class="form-group"><label>Status</label><select class="form-control" id="mStatus">${STATUS_CONTRATO.map(s => `<option ${c && c.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
         ${c ? "" : `
         <div class="form-group"><label>Data da contratação</label><input class="form-control" id="mData" type="date" value="${hojeISO()}" /></div>
-        <div class="form-group"><label>Justificativa (Norma 1 — exigida após 01/01/2027)</label><input class="form-control" id="mJustificativa" /></div>`}
+        <div class="form-group"><label>Justificativa (Norma 1 — exigida após 01/01/2027)</label><input class="form-control" id="mJustificativa" /></div>
+        <div class="form-group"><label>Conta que recebe o valor (contrato após 01/01/2027)</label><select class="form-control" id="mContrapartida"><option value="">—</option>${opcoesConta(contasDeDisponibilidade())}</select></div>`}
       </div>`,
     rodape: `<button type="button" class="btn" onclick="fecharModal()">Cancelar</button>
              <button type="button" class="btn btn-primary" onclick="salvarContrato(${c ? c.id : "null"})">Salvar</button>`
@@ -222,7 +223,8 @@ async function salvarContrato(id) {
     valorOriginal: saldo, saldoDevedorInicial: saldo, valorParcela: parseNumber(v("mParcela")),
     parcelasAVencer: v("mParcelas") ? Number(v("mParcelas")) : null, taxaMensal: parseNumber(v("mTaxa")),
     inicioCarencia: v("mCarencia") || null, status: v("mStatus"),
-    dataContratacao: v("mData"), justificativaNorma1: v("mJustificativa") || null
+    dataContratacao: v("mData") || null, justificativaNorma1: v("mJustificativa") || null,
+    contaContrapartidaId: v("mContrapartida") ? Number(v("mContrapartida")) : null
   };
   const ok = await tentar(() => id ? api(`/contratos/${id}`, { method: "PUT", body }) : api("/contratos", { method: "POST", body }));
   if (ok) { fecharModal(); toast("Contrato salvo."); render(); }

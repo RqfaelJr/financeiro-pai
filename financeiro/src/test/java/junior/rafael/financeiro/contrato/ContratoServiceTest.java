@@ -18,6 +18,7 @@ import junior.rafael.financeiro.request.LancamentoRequest;
 import junior.rafael.financeiro.request.PagamentoParcelaRequest;
 import junior.rafael.financeiro.request.PartidaRequest;
 import junior.rafael.financeiro.response.AvalancheResponse;
+import junior.rafael.financeiro.service.AberturaService;
 import junior.rafael.financeiro.service.ContaService;
 import junior.rafael.financeiro.service.ContratoService;
 import junior.rafael.financeiro.service.LancamentoService;
@@ -43,6 +44,8 @@ class ContratoServiceTest {
     ContaService contaService;
     @Autowired
     LancamentoService lancamentoService;
+    @Autowired
+    AberturaService aberturaService;
 
     Conta banco;
     Conta emprestimos;
@@ -141,7 +144,7 @@ class ContratoServiceTest {
 
         assertThat(coop.getConta().getCodigo()).isEqualTo("2.1.1.01");
         assertThat(contratoService.saldoAtual(coop)).isEqualByComparingTo("30000.00");
-        assertThat(contaService.saldo("2.1.3.01", LocalDate.of(2027, 12, 31))).isEqualByComparingTo("-30000.00");
+        assertThat(contaService.saldo("2.1.3.01", LocalDate.of(2027, 12, 31))).isEqualByComparingTo("0.00");
         assertThat(contaService.saldo("2.1.1.01", LocalDate.of(2027, 12, 31))).isEqualByComparingTo("30000.00");
     }
 
@@ -164,8 +167,8 @@ class ContratoServiceTest {
                 .isInstanceOf(RegraContabilException.class)
                 .extracting("codigo").isEqualTo("NORMA_1_SEM_ORCAMENTO");
 
-        ContratoPassivo justificado = contratoService.criar(
-                contrato("Empréstimo novo", emprestimos, "2000.00", "200.00", "4.00", StatusContrato.ATIVO, LocalDate.of(2027, 3, 1), "Emergência médica"));
+        ContratoPassivo justificado = contratoService.criar(comContrapartida(
+                contrato("Empréstimo novo", emprestimos, "2000.00", "200.00", "4.00", StatusContrato.ATIVO, LocalDate.of(2027, 3, 1), "Emergência médica"), banco));
         assertThat(justificado.getJustificativaNorma1()).isEqualTo("Emergência médica");
     }
 
@@ -174,6 +177,98 @@ class ContratoServiceTest {
         assertThatThrownBy(() -> contratoService.criar(contrato("X", banco, "10.00", "1.00", "1.00", StatusContrato.ATIVO, CARGA, null)))
                 .isInstanceOf(RegraContabilException.class)
                 .extracting("codigo").isEqualTo("CONTA_CONTRATO_INVALIDA");
+    }
+
+    @Test
+    void contratoDaCargaEntraNaAberturaDoTitularEOSaldoBateComOBalanco() {
+        ContratoPassivo contrato = contratoService.criar(contrato("Crédito Salário BB", emprestimos, "10000.00", "1000.00", "6.81", StatusContrato.ATIVO, CARGA, null));
+
+        Lancamento abertura = aberturaService.abertura(Titularidade.RAFAEL).orElseThrow();
+        assertThat(valor(abertura, "2.1.1.01", Natureza.C)).isEqualByComparingTo("10000.00");
+        assertThat(abertura.totalDebitos()).isEqualByComparingTo(abertura.totalCreditos());
+        assertThat(contaService.saldo("2.1.1.01", CARGA)).isEqualByComparingTo(contratoService.saldoAtual(contrato));
+
+        contratoService.pagarParcela(contrato.getId(), new PagamentoParcelaRequest(LocalDate.of(2027, 1, 10), banco.getId(), null, null));
+        assertThat(contaService.saldo("2.1.1.01", LocalDate.of(2027, 1, 31))).isEqualByComparingTo(contratoService.saldoAtual(contrato));
+    }
+
+    @Test
+    void saldoInicialDeContaDePassivoExigivelVemSoDosContratos() {
+        contratoService.criar(contrato("Crédito Salário BB", emprestimos, "10000.00", "1000.00", "6.81", StatusContrato.ATIVO, CARGA, null));
+
+        assertThatThrownBy(() -> aberturaService.definirSaldoInicial(emprestimos.getId(), Titularidade.RAFAEL, new BigDecimal("1.00")))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("SALDO_DE_PASSIVO_VEM_DOS_CONTRATOS");
+    }
+
+    @Test
+    void regravarAAberturaDepoisDeReclassificarMantemOSaldoNaContaDeOrigem() {
+        ContratoPassivo coop = contratoService.criar(contrato("Cooperforte", atrasados, "30000.00", "0", "0", StatusContrato.ATRASADO_ACORDO, CARGA, null));
+        contratoService.ajustar(coop.getId(),
+                new AjusteContratoRequest(TipoAjuste.RECLASSIFICACAO, LocalDate.of(2027, 2, 1), null, emprestimos.getId(), "Acordo parcelado"));
+
+        aberturaService.definirSaldoInicial(banco.getId(), Titularidade.RAFAEL, new BigDecimal("500.00"));
+
+        assertThat(contaService.saldo("2.1.3.01", LocalDate.of(2027, 12, 31))).isEqualByComparingTo("0.00");
+        assertThat(contaService.saldo("2.1.1.01", LocalDate.of(2027, 12, 31))).isEqualByComparingTo("30000.00");
+    }
+
+    @Test
+    void trocarTitularidadeDoContratoMoveOSaldoParaAAberturaDoNovoTitular() {
+        ContratoPassivo contrato = contratoService.criar(contrato("Consignado", emprestimos, "5000.00", "300.00", "1.80", StatusContrato.ATIVO, CARGA, null));
+
+        contratoService.editar(contrato.getId(), comTitular(contrato("Consignado", emprestimos, "5000.00", "300.00", "1.80", StatusContrato.ATIVO, CARGA, null), Titularidade.MARISA));
+
+        assertThat(aberturaService.abertura(Titularidade.RAFAEL)).isEmpty();
+        assertThat(valor(aberturaService.abertura(Titularidade.MARISA).orElseThrow(), "2.1.1.01", Natureza.C)).isEqualByComparingTo("5000.00");
+    }
+
+    @Test
+    void editarNaoTrocaAContaDoContrato() {
+        ContratoPassivo contrato = contratoService.criar(contrato("Cooperforte", atrasados, "30000.00", "0", "0", StatusContrato.ATRASADO_ACORDO, CARGA, null));
+
+        assertThatThrownBy(() -> contratoService.editar(contrato.getId(), contrato("Cooperforte", emprestimos, "30000.00", "0", "0", StatusContrato.ATRASADO_ACORDO, CARGA, null)))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("CONTA_DO_CONTRATO_SO_POR_RECLASSIFICACAO");
+    }
+
+    @Test
+    void contratoNovoDepoisDaCargaNasceDeUmLancamentoEPodeNaoTerSaldoDigitado() {
+        ContratoPassivo novo = contratoService.criar(comContrapartida(
+                contrato("Empréstimo novo", emprestimos, "2000.00", "200.00", "4.00", StatusContrato.ATIVO, LocalDate.of(2027, 3, 1), "Emergência médica"), banco));
+
+        assertThat(novo.getSaldoDevedorInicial()).isEqualByComparingTo("0.00");
+        assertThat(contratoService.saldoAtual(novo)).isEqualByComparingTo("2000.00");
+        assertThat(contaService.saldo("2.1.1.01", LocalDate.of(2027, 3, 31))).isEqualByComparingTo("2000.00");
+        assertThat(contaService.saldo("1.1.1.01", LocalDate.of(2027, 3, 31))).isEqualByComparingTo("2000.00");
+        assertThat(aberturaService.abertura(Titularidade.RAFAEL)).isEmpty();
+    }
+
+    @Test
+    void contratoNovoDepoisDaCargaExigeContaDeContrapartida() {
+        var semContrapartida = contrato("Empréstimo novo", emprestimos, "2000.00", "200.00", "4.00", StatusContrato.ATIVO, LocalDate.of(2027, 3, 1), "Emergência médica");
+
+        assertThatThrownBy(() -> contratoService.criar(semContrapartida))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("CONTRAPARTIDA_OBRIGATORIA");
+    }
+
+    @Test
+    void dataDeContratacaoEhObrigatoria() {
+        var semData = contrato("Empréstimo novo", emprestimos, "2000.00", "200.00", "4.00", StatusContrato.ATIVO, null, null);
+
+        assertThatThrownBy(() -> contratoService.criar(semData))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("CAMPO_OBRIGATORIO");
+    }
+
+    @Test
+    void partidaVinculadaAoContratoPrecisaEstarNaContaDele() {
+        ContratoPassivo contrato = contratoService.criar(contrato("Crédito Salário BB", emprestimos, "10000.00", "1000.00", "6.81", StatusContrato.ATIVO, CARGA, null));
+
+        assertThatThrownBy(() -> lancar(atrasados, banco, "100.00", contrato, Natureza.D))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("CONTRATO_EM_CONTA_INVALIDA");
     }
 
     private void lancar(Conta debito, Conta credito, String valor, ContratoPassivo contrato, Natureza ladoDoContrato) {
@@ -194,12 +289,24 @@ class ContratoServiceTest {
                                             StatusContrato status, LocalDate dataContratacao, String justificativa) {
         return new ContratoRequest(credor, "CTR-" + credor.hashCode(), conta.getId(), Titularidade.RAFAEL,
                 new BigDecimal(saldo), new BigDecimal(saldo), new BigDecimal(parcela), 12, new BigDecimal(taxa),
-                null, status, dataContratacao, justificativa);
+                null, status, dataContratacao, justificativa, null);
+    }
+
+    private static ContratoRequest comContrapartida(ContratoRequest r, Conta contrapartida) {
+        return new ContratoRequest(r.credor(), r.numeroContrato(), r.contaId(), r.titularidade(), r.valorOriginal(),
+                r.saldoDevedorInicial(), r.valorParcela(), r.parcelasAVencer(), r.taxaMensal(), r.inicioCarencia(), r.status(),
+                r.dataContratacao(), r.justificativaNorma1(), contrapartida.getId());
+    }
+
+    private static ContratoRequest comTitular(ContratoRequest r, Titularidade titular) {
+        return new ContratoRequest(r.credor(), r.numeroContrato(), r.contaId(), titular, r.valorOriginal(),
+                r.saldoDevedorInicial(), r.valorParcela(), r.parcelasAVencer(), r.taxaMensal(), r.inicioCarencia(), r.status(),
+                r.dataContratacao(), r.justificativaNorma1(), r.contaContrapartidaId());
     }
 
     private static ContratoRequest withCarencia(ContratoRequest r, LocalDate inicio) {
         return new ContratoRequest(r.credor(), r.numeroContrato(), r.contaId(), r.titularidade(), r.valorOriginal(),
                 r.saldoDevedorInicial(), r.valorParcela(), r.parcelasAVencer(), r.taxaMensal(), inicio, r.status(),
-                r.dataContratacao(), r.justificativaNorma1());
+                r.dataContratacao(), r.justificativaNorma1(), r.contaContrapartidaId());
     }
 }

@@ -1,6 +1,7 @@
 package junior.rafael.financeiro.service;
 
 import junior.rafael.financeiro.domain.conta.Conta;
+import junior.rafael.financeiro.domain.conta.TipoConta;
 import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
 import junior.rafael.financeiro.domain.lancamento.Lancamento;
 import junior.rafael.financeiro.domain.lancamento.Natureza;
@@ -20,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -48,14 +51,16 @@ public class LancamentoService {
         Lancamento lancamento = new Lancamento();
         lancamento.setIdExterno(request.idExterno());
         lancamento.setOrigem(origem);
-        preencher(lancamento, request);
+        preencher(lancamento, request, Set.of());
         return lancamentoRepository.save(lancamento);
     }
 
     @Transactional
     public Lancamento editar(Long id, LancamentoRequest request) {
         Lancamento lancamento = buscar(id);
-        preencher(lancamento, request);
+        // Conta inativada depois do lançamento continua aceita nele; só não entra em lançamento novo
+        Set<Long> contasJaUsadas = lancamento.getPartidas().stream().map(p -> p.getConta().getId()).collect(Collectors.toSet());
+        preencher(lancamento, request, contasJaUsadas);
         return lancamento;
     }
 
@@ -69,11 +74,11 @@ public class LancamentoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Lançamento " + id + " não encontrado"));
     }
 
-    private void preencher(Lancamento lancamento, LancamentoRequest request) {
+    private void preencher(Lancamento lancamento, LancamentoRequest request, Set<Long> contasJaUsadas) {
         if (request.data() == null || request.titularidade() == null) {
             throw new RegraContabilException("CAMPO_OBRIGATORIO", "Data e titularidade são obrigatórias");
         }
-        List<Partida> partidas = montarPartidas(request.partidas());
+        List<Partida> partidas = montarPartidas(request.partidas(), contasJaUsadas);
         lancamento.setData(request.data());
         lancamento.setHistorico(request.historico());
         lancamento.setTitularidade(request.titularidade());
@@ -81,11 +86,14 @@ public class LancamentoService {
         lancamento.substituirPartidas(partidas);
     }
 
-    private List<Partida> montarPartidas(List<PartidaRequest> requests) {
+    private List<Partida> montarPartidas(List<PartidaRequest> requests, Set<Long> contasJaUsadas) {
         List<PartidaRequest> linhas = Objects.requireNonNullElse(requests, List.of());
 
         if (linhas.stream().anyMatch(p -> p.valor() == null || p.valor().signum() <= 0)) {
             throw new RegraContabilException("VALOR_INVALIDO", "Todo valor de partida deve ser maior que zero");
+        }
+        if (linhas.stream().anyMatch(p -> p.valor().stripTrailingZeros().scale() > 2)) {
+            throw new RegraContabilException("VALOR_INVALIDO", "Valores de partida têm no máximo duas casas decimais");
         }
         boolean temDebito = linhas.stream().anyMatch(p -> p.natureza() == Natureza.D);
         boolean temCredito = linhas.stream().anyMatch(p -> p.natureza() == Natureza.C);
@@ -96,8 +104,8 @@ public class LancamentoService {
 
         List<Partida> partidas = linhas.stream()
                 .map(p -> {
-                    Conta conta = contaLancavel(p.contaId());
-                    return new Partida(conta, p.natureza(), p.valor(), contrato(p.contratoId(), conta));
+                    Conta conta = contaLancavel(p.contaId(), contasJaUsadas);
+                    return new Partida(conta, p.natureza(), p.valor(), contrato(p.contratoId(), conta, contasJaUsadas));
                 })
                 .toList();
 
@@ -110,26 +118,30 @@ public class LancamentoService {
         return partidas;
     }
 
-    private Conta contaLancavel(Long contaId) {
+    private Conta contaLancavel(Long contaId, Set<Long> contasJaUsadas) {
         Conta conta = contaRepository.findById(contaId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Conta " + contaId + " não encontrada"));
-        if (!conta.isLancavel()) {
+        if (!conta.isLancavel() && !(conta.getTipo() == TipoConta.ANALITICA && contasJaUsadas.contains(conta.getId()))) {
             throw new RegraContabilException("CONTA_NAO_LANCAVEL",
                     "A conta " + conta.getCodigo() + " não recebe lançamentos (sintética ou inativa)");
         }
         return conta;
     }
 
-    private ContratoPassivo contrato(Long contratoId, Conta conta) {
+    /** A partida vinculada fica na conta atual do contrato (ou, numa edição, na conta em que já estava). */
+    private ContratoPassivo contrato(Long contratoId, Conta conta, Set<Long> contasJaUsadas) {
         if (contratoId == null) {
             return null;
         }
-        if (conta.classe() != 2) {
-            throw new RegraContabilException("CONTRATO_EM_CONTA_INVALIDA",
-                    "Só partidas em contas de passivo podem ser vinculadas a contrato (conta " + conta.getCodigo() + ")");
-        }
-        return contratoRepository.findById(contratoId)
+        ContratoPassivo contrato = contratoRepository.findById(contratoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Contrato " + contratoId + " não encontrado"));
+        boolean naContaDoContrato = contrato.getConta().getId().equals(conta.getId());
+        if (!naContaDoContrato && !(conta.isPassivoExigivel() && contasJaUsadas.contains(conta.getId()))) {
+            throw new RegraContabilException("CONTRATO_EM_CONTA_INVALIDA",
+                    "Partida vinculada ao contrato " + contrato.getCredor() + " precisa estar na conta dele ("
+                            + contrato.getConta().getCodigo() + "), não em " + conta.getCodigo());
+        }
+        return contrato;
     }
 
     private static BigDecimal soma(List<Partida> partidas, Natureza natureza) {

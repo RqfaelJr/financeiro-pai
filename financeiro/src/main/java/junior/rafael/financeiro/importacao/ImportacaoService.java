@@ -24,6 +24,8 @@ import junior.rafael.financeiro.service.AberturaService;
 import junior.rafael.financeiro.service.ContaService;
 import junior.rafael.financeiro.service.ContratoService;
 import junior.rafael.financeiro.service.LancamentoService;
+
+import static junior.rafael.financeiro.service.AberturaService.CONTA_PL;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -34,11 +36,13 @@ import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Importa o pacote de carga inicial do protótipo: plano de contas, abertura por titular,
@@ -87,17 +91,19 @@ public class ImportacaoService {
     private ImportacaoResultado executar(PacoteCargaInicial pacote, boolean simulacao) {
         List<ContaImportada> plano = contasDasClasses1a4(pacote);
         List<ContratoImportado> inventario = Objects.requireNonNullElse(pacote.inventarioPassivos(), List.of());
+        List<LancamentoImportado> lancamentos = Objects.requireNonNullElse(pacote.lancamentosIniciais(), List.of());
         validarContratosContraPassivo(plano, inventario);
+        validarChavesETitulares(plano, inventario, lancamentos);
 
         int contasCriadas = importarContas(plano);
-        List<AberturaResumo> aberturas = importarAberturas(plano);
+        importarAberturas(plano);
         List<ContratoPrevia> contratos = new ArrayList<>();
         int contratosCriados = importarContratos(inventario, dataBase(pacote), contratos);
 
         int lancamentosCriados = 0;
         int ignorados = 0;
-        for (LancamentoImportado l : Objects.requireNonNullElse(pacote.lancamentosIniciais(), List.<LancamentoImportado>of())) {
-            if (l.idExterno() != null && lancamentoRepository.existsByIdExterno(l.idExterno())) {
+        for (LancamentoImportado l : lancamentos) {
+            if (lancamentoRepository.existsByIdExterno(l.idExterno())) {
                 ignorados++;
                 continue;
             }
@@ -108,7 +114,28 @@ public class ImportacaoService {
                     OrigemLancamento.IMPORTACAO);
             lancamentosCriados++;
         }
-        return new ImportacaoResultado(simulacao, contasCriadas, contratosCriados, lancamentosCriados, ignorados, aberturas, contratos);
+        return new ImportacaoResultado(simulacao, contasCriadas, contratosCriados, lancamentosCriados, ignorados,
+                resumoDasAberturas(), contratos);
+    }
+
+    /** Tudo o que tornaria a reimportação não idempotente ou mudaria o titular em silêncio é recusado antes de gravar. */
+    private static void validarChavesETitulares(List<ContaImportada> plano, List<ContratoImportado> inventario,
+                                                List<LancamentoImportado> lancamentos) {
+        plano.forEach(c -> titularidade(c.titularidade()));
+        for (ContratoImportado c : inventario) {
+            if (c.id() == null || c.id().isBlank()) {
+                throw new RegraContabilException("CONTRATO_SEM_ID", "Contrato " + c.credor() + " sem id no pacote");
+            }
+            titularidade(c.titularidade());
+            status(c);
+        }
+        for (LancamentoImportado l : lancamentos) {
+            if (l.idExterno() == null || l.idExterno().isBlank()) {
+                throw new RegraContabilException("LANCAMENTO_SEM_ID_EXTERNO",
+                        "Lançamento \"" + l.descricao() + "\" sem idExterno: a reimportação o duplicaria");
+            }
+            titularidade(l.titularidade());
+        }
     }
 
     /** O total dos contratos precisa bater com o passivo exigível (2.1 + 2.2) do plano de contas. */
@@ -138,32 +165,51 @@ public class ImportacaoService {
         return criadas;
     }
 
-    private List<AberturaResumo> importarAberturas(List<ContaImportada> plano) {
+    /**
+     * Saldos de ativo entram na abertura do titular. Uma conta que já está em alguma abertura não é tocada,
+     * para que a reimportação não desfaça o saldo ajustado depois pela tela de saldo inicial.
+     * O passivo exigível não vem daqui: entra com os contratos.
+     */
+    private void importarAberturas(List<ContaImportada> plano) {
+        Set<Conta> jaNaAbertura = new HashSet<>();
         Map<Titularidade, Map<Conta, BigDecimal>> porTitular = new EnumMap<>(Titularidade.class);
         for (Titularidade t : Titularidade.values()) {
-            porTitular.put(t, new LinkedHashMap<>());
+            Map<Conta, BigDecimal> saldos = aberturaService.saldosIniciais(t);
+            jaNaAbertura.addAll(saldos.keySet());
+            porTitular.put(t, saldos);
         }
+        Set<Titularidade> alterados = EnumSet.noneOf(Titularidade.class);
         plano.stream()
-                .filter(c -> c.codigo().startsWith("1.") || c.codigo().startsWith("2.1.") || c.codigo().startsWith("2.2."))
+                .filter(c -> c.codigo().startsWith("1."))
                 .filter(c -> valor(c.saldoInicial()).signum() != 0)
-                .forEach(c -> porTitular.get(titularidade(c.titularidade()))
-                        .put(contaRepository.findByCodigo(c.codigo()).orElseThrow(), c.saldoInicial()));
+                .forEach(c -> {
+                    Conta conta = contaPorCodigo(c.codigo());
+                    if (jaNaAbertura.add(conta)) {
+                        Titularidade titular = titularidade(c.titularidade());
+                        porTitular.get(titular).put(conta, c.saldoInicial());
+                        alterados.add(titular);
+                    }
+                });
+        alterados.forEach(t -> aberturaService.regravar(t, porTitular.get(t)));
+    }
 
+    private List<AberturaResumo> resumoDasAberturas() {
         List<AberturaResumo> resumos = new ArrayList<>();
-        porTitular.forEach((titular, saldos) -> {
-            BigDecimal pl = aberturaService.regravar(titular, saldos);
-            if (!saldos.isEmpty()) {
-                resumos.add(new AberturaResumo(titular, pl));
-            }
-        });
+        for (Titularidade t : Titularidade.values()) {
+            aberturaService.abertura(t).ifPresent(l -> resumos.add(new AberturaResumo(t, l.getPartidas().stream()
+                    .filter(p -> p.getConta().getCodigo().equals(CONTA_PL))
+                    .map(p -> p.getNatureza() == Natureza.C ? p.getValor() : p.getValor().negate())
+                    .reduce(BigDecimal.ZERO, BigDecimal::add))));
+        }
         return resumos;
     }
 
+    /** Contratos são reconhecidos pelo id do pacote (DIV-01…); cada um criado entra na abertura do titular. */
     private int importarContratos(List<ContratoImportado> inventario, LocalDate dataBase, List<ContratoPrevia> previas) {
         int criados = 0;
         for (ContratoImportado c : inventario) {
             String codigoConta = c.codigoConta() != null ? c.codigoConta() : contaSugerida(c);
-            boolean existe = c.contrato() != null && contratoRepository.existsByNumeroContrato(c.contrato());
+            boolean existe = contratoRepository.findByIdExterno(c.id()).isPresent();
             previas.add(new ContratoPrevia(c.credor(), c.contrato(), titularidade(c.titularidade()), c.saldoDevedor(),
                     codigoConta, existe));
             if (existe) {
@@ -172,10 +218,19 @@ public class ImportacaoService {
             Conta conta = contaPorCodigo(codigoConta);
             contratoService.criar(new ContratoRequest(c.credor(), c.contrato(), conta.getId(), titularidade(c.titularidade()),
                     c.saldoDevedor(), c.saldoDevedor(), c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(),
-                    mes(c.inicioCarencia()), StatusContrato.valueOf(c.status()), dataBase, null));
+                    mes(c.inicioCarencia()), status(c), dataBase, null, null))
+                    .setIdExterno(c.id());
             criados++;
         }
         return criados;
+    }
+
+    private static StatusContrato status(ContratoImportado c) {
+        try {
+            return StatusContrato.valueOf(c.status().trim().toUpperCase(Locale.ROOT));
+        } catch (NullPointerException | IllegalArgumentException e) {
+            throw new RegraContabilException("STATUS_INVALIDO", "Contrato " + c.id() + " com status inválido: " + c.status());
+        }
     }
 
     /** Sugestão inicial de conta para cada contrato; o usuário confirma ou troca na prévia. */
@@ -249,11 +304,15 @@ public class ImportacaoService {
         }
     }
 
+    /** Sem titular no pacote vale COMUM; um titular desconhecido é erro de digitação e bloqueia a carga. */
     private static Titularidade titularidade(String texto) {
-        try {
-            return texto == null ? Titularidade.COMUM : Titularidade.valueOf(texto.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
+        if (texto == null || texto.isBlank()) {
             return Titularidade.COMUM;
+        }
+        try {
+            return Titularidade.valueOf(texto.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new RegraContabilException("TITULARIDADE_INVALIDA", "Titularidade desconhecida no pacote: " + texto);
         }
     }
 

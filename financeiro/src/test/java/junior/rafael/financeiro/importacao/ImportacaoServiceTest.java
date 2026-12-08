@@ -9,11 +9,13 @@ import junior.rafael.financeiro.domain.lancamento.Partida;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.exception.RegraContabilException;
 import junior.rafael.financeiro.importacao.PacoteCargaInicial.ContratoImportado;
+import junior.rafael.financeiro.importacao.PacoteCargaInicial.LancamentoImportado;
 import junior.rafael.financeiro.repository.ContaRepository;
 import junior.rafael.financeiro.repository.ContratoPassivoRepository;
 import junior.rafael.financeiro.repository.LancamentoRepository;
 import junior.rafael.financeiro.service.AberturaService;
 import junior.rafael.financeiro.service.ContaService;
+import junior.rafael.financeiro.service.ContratoService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -38,6 +40,8 @@ class ImportacaoServiceTest {
     AberturaService aberturaService;
     @Autowired
     ContaService contaService;
+    @Autowired
+    ContratoService contratoService;
     @Autowired
     ContaRepository contaRepository;
     @Autowired
@@ -170,6 +174,102 @@ class ImportacaoServiceTest {
         assertThat(contaService.saldo("1.1.1.01", ABERTURA)).isEqualByComparingTo("1500.00");
         Lancamento comum = aberturaService.abertura(Titularidade.COMUM).orElseThrow();
         assertThat(valor(comum, "2.3.1.01", Natureza.C)).isEqualByComparingTo("298.28");
+        assertThat(contaService.saldo("2", ABERTURA)).isEqualByComparingTo(contaService.saldo("1", ABERTURA));
+    }
+
+    @Test
+    void passivoExigivelDaAberturaEhASomaDosContratosDeCadaConta() throws IOException {
+        importacaoService.importar(pacote(), false);
+
+        assertThat(contaService.saldo("2.1.1.01", ABERTURA)).isEqualByComparingTo("250872.10");
+        assertThat(contaService.saldo("2.2.1.01", ABERTURA)).isEqualByComparingTo("0.00");
+        for (String codigo : List.of("2.1.1.01", "2.1.1.02", "2.1.2.03", "2.1.3.01")) {
+            BigDecimal contratos = contratoRepository.findAll().stream()
+                    .filter(c -> c.getConta().getCodigo().equals(codigo))
+                    .map(contratoService::saldoAtual)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            assertThat(contaService.saldo(codigo, ABERTURA)).as(codigo).isEqualByComparingTo(contratos);
+        }
+    }
+
+    @Test
+    void contratoEhReconhecidoPeloIdDoPacoteMesmoComOutroNumero() throws IOException {
+        importacaoService.importar(pacote(), false);
+        long contratos = contratoRepository.count();
+
+        List<ContratoImportado> renumerados = pacote().inventarioPassivos().stream()
+                .map(c -> new ContratoImportado(c.id(), c.credor(), c.contrato() + "-X", c.titularidade(), c.saldoDevedor(),
+                        c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(), c.inicioCarencia(), c.status(), c.codigoConta()))
+                .toList();
+        ImportacaoResultado segunda = importacaoService.importar(pacote().comContratos(renumerados), false);
+
+        assertThat(segunda.contratosCriados()).isZero();
+        assertThat(contratoRepository.count()).isEqualTo(contratos);
+        assertThat(contratoRepository.findByIdExterno("DIV-01")).isPresent();
+    }
+
+    @Test
+    void contratoSemIdNoPacoteBloqueiaACarga() throws IOException {
+        List<ContratoImportado> contratos = new ArrayList<>(pacote().inventarioPassivos());
+        ContratoImportado c = contratos.get(0);
+        contratos.set(0, new ContratoImportado(null, c.credor(), c.contrato(), c.titularidade(), c.saldoDevedor(),
+                c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(), c.inicioCarencia(), c.status(), c.codigoConta()));
+
+        assertThatThrownBy(() -> importacaoService.importar(pacote().comContratos(contratos), false))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("CONTRATO_SEM_ID");
+    }
+
+    @Test
+    void contratoSemStatusBloqueiaACargaCom422() throws IOException {
+        List<ContratoImportado> contratos = new ArrayList<>(pacote().inventarioPassivos());
+        ContratoImportado c = contratos.get(0);
+        contratos.set(0, new ContratoImportado(c.id(), c.credor(), c.contrato(), c.titularidade(), c.saldoDevedor(),
+                c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(), c.inicioCarencia(), null, c.codigoConta()));
+
+        assertThatThrownBy(() -> importacaoService.importar(pacote().comContratos(contratos), false))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("STATUS_INVALIDO");
+    }
+
+    @Test
+    void titularidadeDesconhecidaBloqueiaACargaEmVezDeVirarComum() throws IOException {
+        PacoteCargaInicial original = pacote();
+        List<LancamentoImportado> lancamentos = new ArrayList<>(original.lancamentosIniciais());
+        LancamentoImportado l = lancamentos.get(0);
+        lancamentos.set(0, new LancamentoImportado(l.idExterno(), l.dataCompetencia(), "RAFAELL", l.categoria(),
+                l.contaDebito(), l.contaCredito(), l.descricao(), l.valor()));
+
+        assertThatThrownBy(() -> importacaoService.importar(original.comLancamentos(lancamentos), false))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("TITULARIDADE_INVALIDA");
+    }
+
+    @Test
+    void lancamentoSemIdExternoBloqueiaACarga() throws IOException {
+        PacoteCargaInicial original = pacote();
+        List<LancamentoImportado> lancamentos = new ArrayList<>(original.lancamentosIniciais());
+        LancamentoImportado l = lancamentos.get(0);
+        lancamentos.set(0, new LancamentoImportado(null, l.dataCompetencia(), l.titularidade(), l.categoria(),
+                l.contaDebito(), l.contaCredito(), l.descricao(), l.valor()));
+
+        assertThatThrownBy(() -> importacaoService.importar(original.comLancamentos(lancamentos), false))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("LANCAMENTO_SEM_ID_EXTERNO");
+    }
+
+    @Test
+    void reimportarNaoDesfazSaldoInicialAjustadoDepois() throws IOException {
+        importacaoService.importar(pacote(), false);
+        Long banco = contaRepository.findByCodigo("1.1.1.01").orElseThrow().getId();
+        aberturaService.definirSaldoInicial(banco, Titularidade.COMUM, new BigDecimal("1500.00"));
+        Long previdencia = contaRepository.findByCodigo("1.2.2.01").orElseThrow().getId();
+        aberturaService.definirSaldoInicial(previdencia, Titularidade.RAFAEL, new BigDecimal("380000.00"));
+
+        importacaoService.importar(pacote(), false);
+
+        assertThat(contaService.saldo("1.1.1.01", ABERTURA)).isEqualByComparingTo("1500.00");
+        assertThat(contaService.saldo("1.2.2.01", ABERTURA)).isEqualByComparingTo("380000.00");
         assertThat(contaService.saldo("2", ABERTURA)).isEqualByComparingTo(contaService.saldo("1", ABERTURA));
     }
 

@@ -2,6 +2,7 @@ package junior.rafael.financeiro.lancamento;
 
 import junior.rafael.financeiro.IntegrationTest;
 import junior.rafael.financeiro.domain.conta.Conta;
+import junior.rafael.financeiro.domain.conta.StatusConta;
 import junior.rafael.financeiro.domain.lancamento.Lancamento;
 import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
@@ -65,6 +66,39 @@ class LancamentoServiceTest {
         assertThatThrownBy(() -> service.criar(request))
                 .isInstanceOf(RegraContabilException.class)
                 .extracting("codigo").isEqualTo("VALOR_INVALIDO");
+    }
+
+    @Test
+    void rejeitaValorComMaisDeDuasCasasDecimais() {
+        // 0,005 + 0,005 = 0,01 no serviço, mas a coluna (scale 2) gravaria 0,01 + 0,01 contra 0,01
+        var request = lancamento(
+                debito(banco, "0.005"),
+                debito(previdencia, "0.005"),
+                credito(salario, "0.01"));
+
+        assertThatThrownBy(() -> service.criar(request))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("VALOR_INVALIDO");
+    }
+
+    @Test
+    void editarMantendoPartidaEmContaInativadaDepoisEhPermitido() {
+        Lancamento original = service.criar(lancamento(debito(banco, "10.00"), credito(salario, "10.00")));
+        banco.setStatus(StatusConta.INATIVA);
+
+        Lancamento editado = service.editar(original.getId(), lancamento(debito(banco, "12.00"), credito(salario, "12.00")));
+
+        assertThat(editado.totalDebitos()).isEqualByComparingTo("12.00");
+    }
+
+    @Test
+    void editarNaoIncluiContaInativaQueNaoEstavaNoLancamento() {
+        Lancamento original = service.criar(lancamento(debito(banco, "10.00"), credito(salario, "10.00")));
+        Conta antiga = inativa(contaRepository, "1.1.1.02", "Conta encerrada");
+
+        assertThatThrownBy(() -> service.editar(original.getId(), lancamento(debito(antiga, "10.00"), credito(salario, "10.00"))))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("CONTA_NAO_LANCAVEL");
     }
 
     @Test

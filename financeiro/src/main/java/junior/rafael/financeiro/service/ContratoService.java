@@ -7,6 +7,7 @@ import junior.rafael.financeiro.domain.contrato.StatusContrato;
 import junior.rafael.financeiro.domain.lancamento.Lancamento;
 import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
+import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.exception.RecursoNaoEncontradoException;
 import junior.rafael.financeiro.exception.RegraContabilException;
 import junior.rafael.financeiro.repository.ContratoPassivoRepository;
@@ -42,31 +43,72 @@ public class ContratoService {
     private final PartidaRepository partidaRepository;
     private final ContaService contaService;
     private final LancamentoService lancamentoService;
+    private final AberturaService aberturaService;
 
     @Transactional(readOnly = true)
     public List<ContratoResponse> listar() {
         return contratoRepository.findAll().stream().map(this::response).toList();
     }
 
+    /**
+     * Contrato da carga (contratado até 01/01/2027): o saldo devedor inicial entra na abertura do titular.
+     * Contrato posterior: nasce sem saldo digitado, de um lançamento contra a conta de contrapartida.
+     */
     @Transactional
     public ContratoPassivo criar(ContratoRequest request) {
-        LocalDate dataContratacao = request.dataContratacao() == null ? DATA_CARGA : request.dataContratacao();
-        if (dataContratacao.isAfter(DATA_CARGA) && isBlank(request.justificativaNorma1())) {
+        LocalDate dataContratacao = request.dataContratacao();
+        if (dataContratacao == null) {
+            throw new RegraContabilException("CAMPO_OBRIGATORIO", "Informe a data da contratação");
+        }
+        boolean posteriorACarga = dataContratacao.isAfter(DATA_CARGA);
+        if (posteriorACarga && isBlank(request.justificativaNorma1())) {
             throw new RegraContabilException("NORMA_1_SEM_ORCAMENTO",
                     "Norma 1: novo parcelamento fora do orçamento aprovado exige justificativa");
         }
-        ContratoPassivo contrato = new ContratoPassivo(request.saldoDevedorInicial());
+        if (posteriorACarga && request.contaContrapartidaId() == null) {
+            throw new RegraContabilException("CONTRAPARTIDA_OBRIGATORIA",
+                    "Contrato posterior à carga precisa da conta que recebe o valor contratado");
+        }
+        if (request.saldoDevedorInicial() == null || request.saldoDevedorInicial().signum() < 0
+                || (posteriorACarga && request.saldoDevedorInicial().signum() == 0)) {
+            throw new RegraContabilException("VALOR_INVALIDO", "Informe o saldo devedor do contrato");
+        }
+        Conta conta = contaDePassivo(request.contaId());
+        ContratoPassivo contrato = new ContratoPassivo(posteriorACarga ? BigDecimal.ZERO : request.saldoDevedorInicial(), conta);
         contrato.setDataContratacao(dataContratacao);
         contrato.setJustificativaNorma1(request.justificativaNorma1());
         preencher(contrato, request);
-        return contratoRepository.save(contrato);
+        contratoRepository.save(contrato);
+
+        if (posteriorACarga) {
+            lancamentoService.criar(new LancamentoRequest(dataContratacao, "Contratação " + contrato.getCredor(),
+                    contrato.getTitularidade(), "Contratação de dívida", null, List.of(
+                    new PartidaRequest(request.contaContrapartidaId(), Natureza.D, request.saldoDevedorInicial()),
+                    new PartidaRequest(conta.getId(), Natureza.C, request.saldoDevedorInicial(), contrato.getId()))),
+                    OrigemLancamento.AJUSTE_CONTRATO);
+        } else {
+            aberturaService.sincronizarContratos(contrato.getTitularidade());
+        }
+        return contrato;
     }
 
-    /** Altera os dados cadastrais; o saldo devedor inicial nunca muda depois de criado. */
+    /**
+     * Altera os dados cadastrais; o saldo devedor inicial nunca muda depois de criado e a conta
+     * só muda pela reclassificação, que gera o lançamento.
+     */
     @Transactional
     public ContratoPassivo editar(Long id, ContratoRequest request) {
         ContratoPassivo contrato = buscar(id);
+        if (!contrato.getConta().getId().equals(request.contaId())) {
+            throw new RegraContabilException("CONTA_DO_CONTRATO_SO_POR_RECLASSIFICACAO",
+                    "Para mudar a conta do contrato use Ajuste/Acordo → Reclassificação");
+        }
+        Titularidade anterior = contrato.getTitularidade();
         preencher(contrato, request);
+        if (anterior != contrato.getTitularidade() && contrato.getSaldoDevedorInicial().signum() != 0) {
+            aberturaService.sincronizarContratos(anterior);
+            aberturaService.sincronizarContratos(contrato.getTitularidade());
+        }
         return contrato;
     }
 
@@ -134,9 +176,10 @@ public class ContratoService {
                 Conta destino = contaDePassivo(request.contaDestinoId());
                 BigDecimal saldo = saldoAtual(contrato);
                 contrato.setConta(destino);
+                // Sem vínculo ao contrato: a reclassificação muda a conta, não o saldo devedor
                 yield List.of(
-                        new PartidaRequest(contaContrato, Natureza.D, saldo, contrato.getId()),
-                        new PartidaRequest(destino.getId(), Natureza.C, saldo, contrato.getId()));
+                        new PartidaRequest(contaContrato, Natureza.D, saldo),
+                        new PartidaRequest(destino.getId(), Natureza.C, saldo));
             }
         };
         String historico = "Ajuste " + request.tipo() + " — " + contrato.getCredor()
@@ -176,7 +219,6 @@ public class ContratoService {
     private void preencher(ContratoPassivo contrato, ContratoRequest request) {
         contrato.setCredor(request.credor());
         contrato.setNumeroContrato(request.numeroContrato());
-        contrato.setConta(contaDePassivo(request.contaId()));
         contrato.setTitularidade(request.titularidade());
         contrato.setValorOriginal(request.valorOriginal());
         contrato.setValorParcela(request.valorParcela());
@@ -188,8 +230,7 @@ public class ContratoService {
 
     private Conta contaDePassivo(Long contaId) {
         Conta conta = contaService.buscar(contaId);
-        boolean exigivel = conta.getCodigo().startsWith("2.1.") || conta.getCodigo().startsWith("2.2.");
-        if (!exigivel || !conta.isLancavel()) {
+        if (!conta.isPassivoExigivel() || !conta.isLancavel()) {
             throw new RegraContabilException("CONTA_CONTRATO_INVALIDA",
                     "Contrato precisa de uma conta analítica ativa de passivo exigível (2.1 ou 2.2), não " + conta.getCodigo());
         }

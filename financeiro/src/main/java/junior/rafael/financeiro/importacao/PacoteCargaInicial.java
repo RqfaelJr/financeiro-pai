@@ -19,6 +19,10 @@ public record PacoteCargaInicial(
         return new PacoteCargaInicial(metadata, planoContas, contratos, lancamentosIniciais);
     }
 
+    public PacoteCargaInicial comLancamentos(List<LancamentoImportado> lancamentos) {
+        return new PacoteCargaInicial(metadata, planoContas, inventarioPassivos, lancamentos);
+    }
+
     public record Metadata(Integer exercicio, LocalDate dataBase) {
     }
 

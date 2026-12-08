@@ -61,4 +61,9 @@ public class Conta {
     public boolean isLancavel() {
         return tipo == TipoConta.ANALITICA && status == StatusConta.ATIVA;
     }
+
+    /** Passivo exigível (2.1 curto prazo, 2.2 longo prazo): onde ficam os contratos de dívida. */
+    public boolean isPassivoExigivel() {
+        return codigo.startsWith("2.1.") || codigo.startsWith("2.2.");
+    }
 }

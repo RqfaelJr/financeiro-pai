@@ -18,6 +18,7 @@ public record BalancoPatrimonialResponse(
         BigDecimal totalAtivo,
         BigDecimal totalPassivo,
         BigDecimal totalPatrimonioLiquido,
+        BigDecimal totalPassivoEPatrimonioLiquido,
         boolean equilibrado
 ) {
 

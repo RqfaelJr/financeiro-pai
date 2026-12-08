@@ -8,11 +8,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.InputStream;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,5 +53,27 @@ class RelatorioControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.titularidade").doesNotExist())
                 .andExpect(jsonPath("$.equilibrado").value(true));
+    }
+
+    @Test
+    void titularidadeDesconhecidaRetorna422() throws Exception {
+        mvc.perform(get("/api/v1/relatorios/bp").param("data", "2027-01-31").param("titularidade", "FULANO"))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.codigo").value("TITULARIDADE_INVALIDA"));
+    }
+
+    @Test
+    void dataMalformadaRetorna422() throws Exception {
+        mvc.perform(get("/api/v1/relatorios/bp").param("data", "31/01/2027"))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.codigo").value("ENTRADA_INVALIDA"));
+    }
+
+    @Test
+    void corpoComEnumInvalidoRetorna422() throws Exception {
+        mvc.perform(post("/api/v1/lancamentos").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"data\":\"2027-01-05\",\"titularidade\":\"FULANO\",\"partidas\":[]}"))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.codigo").value("ENTRADA_INVALIDA"));
     }
 }

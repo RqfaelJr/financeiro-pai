@@ -8,6 +8,8 @@ import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
 import junior.rafael.financeiro.domain.lancamento.Partida;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
+import junior.rafael.financeiro.exception.RegraContabilException;
+import junior.rafael.financeiro.repository.ContratoPassivoRepository;
 import junior.rafael.financeiro.repository.LancamentoRepository;
 import junior.rafael.financeiro.request.LancamentoRequest;
 import junior.rafael.financeiro.request.PartidaRequest;
@@ -26,17 +28,20 @@ import java.util.Optional;
 /**
  * Lançamentos de abertura em 01/01/2027, um por titular. Cada conta com saldo inicial vira uma partida,
  * e a diferença vai para 2.3.1.01 (Patrimônio Líquido / Balanço de Abertura).
+ * O passivo exigível (2.1 e 2.2) não é digitado: sai da soma dos saldos iniciais dos contratos, para que
+ * o saldo de cada contrato nunca se descole do Balanço Patrimonial.
  */
 @Service
 @RequiredArgsConstructor
 public class AberturaService {
 
     public static final LocalDate DATA_ABERTURA = ContratoService.DATA_CARGA;
-    static final String CONTA_PL = "2.3.1.01";
+    public static final String CONTA_PL = "2.3.1.01";
 
     private final LancamentoRepository lancamentoRepository;
     private final LancamentoService lancamentoService;
     private final ContaService contaService;
+    private final ContratoPassivoRepository contratoRepository;
 
     @Transactional(readOnly = true)
     public Optional<Lancamento> abertura(Titularidade titularidade) {
@@ -57,6 +62,10 @@ public class AberturaService {
     @Transactional
     public void definirSaldoInicial(Long contaId, Titularidade titularidade, BigDecimal valor) {
         Conta conta = contaService.buscar(contaId);
+        if (conta.isPassivoExigivel()) {
+            throw new RegraContabilException("SALDO_DE_PASSIVO_VEM_DOS_CONTRATOS",
+                    "O saldo inicial de " + conta.getCodigo() + " é a soma dos contratos da conta; ajuste o inventário de passivos");
+        }
         for (Titularidade outro : Titularidade.values()) {
             Map<Conta, BigDecimal> saldos = saldosIniciais(outro);
             boolean mudou = saldos.remove(conta) != null;
@@ -70,9 +79,28 @@ public class AberturaService {
         }
     }
 
-    /** Cria, substitui ou remove o lançamento de abertura do titular a partir dos saldos informados. */
+    /** Refaz a abertura do titular depois de mudar os contratos dele. */
     @Transactional
-    public BigDecimal regravar(Titularidade titularidade, Map<Conta, BigDecimal> saldos) {
+    public void sincronizarContratos(Titularidade titularidade) {
+        regravar(titularidade, saldosIniciais(titularidade));
+    }
+
+    /**
+     * Cria, substitui ou remove o lançamento de abertura do titular a partir dos saldos informados.
+     * Saldos de passivo exigível informados são ignorados: vêm dos contratos do titular.
+     */
+    @Transactional
+    public BigDecimal regravar(Titularidade titularidade, Map<Conta, BigDecimal> saldosInformados) {
+        Map<Conta, BigDecimal> saldos = new LinkedHashMap<>();
+        saldosInformados.forEach((conta, valor) -> {
+            if (!conta.isPassivoExigivel()) {
+                saldos.put(conta, valor);
+            }
+        });
+        for (Object[] linha : contratoRepository.saldosIniciaisPorConta(titularidade)) {
+            saldos.merge((Conta) linha[0], (BigDecimal) linha[1], BigDecimal::add);
+        }
+
         List<PartidaRequest> partidas = new ArrayList<>();
         BigDecimal debitosMenosCreditos = BigDecimal.ZERO;
         for (Map.Entry<Conta, BigDecimal> e : saldos.entrySet()) {

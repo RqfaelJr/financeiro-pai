@@ -20,6 +20,8 @@ public record ContratoRequest(
         LocalDate inicioCarencia,
         StatusContrato status,
         LocalDate dataContratacao,
-        String justificativaNorma1
+        String justificativaNorma1,
+        // Só para contrato posterior à carga: conta que recebe o valor contratado (ex.: 1.1.1.01)
+        Long contaContrapartidaId
 ) {
 }

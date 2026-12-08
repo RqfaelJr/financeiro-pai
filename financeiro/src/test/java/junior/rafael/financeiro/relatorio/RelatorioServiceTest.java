@@ -109,6 +109,7 @@ class RelatorioServiceTest {
         assertThat(bp.totalPassivo()).isEqualByComparingTo("334841.18");
         assertThat(bp.resultadoExercicio()).isEqualByComparingTo("6474.70");
         assertThat(bp.totalPatrimonioLiquido()).isEqualByComparingTo(new BigDecimal("57259.75").add(new BigDecimal("6474.70")));
+        assertThat(bp.totalPassivoEPatrimonioLiquido()).isEqualByComparingTo(bp.totalAtivo());
         assertThat(bp.equilibrado()).isTrue();
         assertThat(banco.getId()).isNotNull();
     }
