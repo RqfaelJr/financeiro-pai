@@ -21,7 +21,7 @@
       "titularidade": "COMUM",
       "classificacaoDfc": "Caixa/Equiv.",
       "regime": "CAIXA",
-      "saldoInicial": 1,
+      "saldoInicial": 1500,
       "tetoMensalReferencia": 0,
       "foraCaixaLivre": false,
       "status": "ATIVA"
@@ -36,7 +36,7 @@
       "titularidade": "COMUM",
       "classificacaoDfc": "Segregado VA",
       "regime": "BENEFICIO_VA",
-      "saldoInicial": 1,
+      "saldoInicial": 600,
       "tetoMensalReferencia": 0,
       "foraCaixaLivre": true,
       "status": "ATIVA"
@@ -111,7 +111,7 @@
       "titularidade": "MARISA",
       "classificacaoDfc": "Financiamento",
       "regime": "COMPETENCIA",
-      "saldoInicial": 9432.24,
+      "saldoInicial": 8520.35,
       "tetoMensalReferencia": 0,
       "foraCaixaLivre": false,
       "status": "ATIVA"
@@ -201,7 +201,7 @@
       "titularidade": "COMUM",
       "classificacaoDfc": "Não se aplica",
       "regime": "COMPETENCIA",
-      "saldoInicial": 57259.75,
+      "saldoInicial": 60271.64,
       "tetoMensalReferencia": 0,
       "foraCaixaLivre": false,
       "status": "ATIVA"
@@ -590,14 +590,14 @@
       "credor": "Banco do Brasil — Consignado Marisa",
       "contrato": "BB-MARISA",
       "titularidade": "MARISA",
-      "saldoDevedor": 9432.24,
+      "saldoDevedor": 8520.35,
       "valorParcela": 786.02,
       "parcelasAVencer": 12,
       "taxaJurosMensalPct": 1.6,
       "inicioCarencia": "2027-01",
       "status": "ATIVO",
       "formaDebito": "Folha de Pagamento",
-      "observacoes": "Saldo = 12 × 786,02: aguarda saldo principal do extrato"
+      "observacoes": "FICTÍCIO: valor presente de 12 × 786,02 a 1,60% a.m.; trocar pelo saldo principal do extrato"
     },
     {
       "id": "DIV-06",

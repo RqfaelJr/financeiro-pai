@@ -56,9 +56,9 @@ class PacoteCargaRealTest {
                 .isLessThan(salario.getValorParcela());
 
         BalancoPatrimonialResponse bp = relatorioService.balancoPatrimonial(ABERTURA, null);
-        assertThat(bp.totalAtivo()).isEqualByComparingTo("392102.93"); // + R$ 1,00 provisório em BB e em VA
-        assertThat(bp.totalPassivo()).isEqualByComparingTo("334841.18");
-        assertThat(bp.totalPatrimonioLiquido()).isEqualByComparingTo("57261.75");
+        assertThat(bp.totalAtivo()).isEqualByComparingTo("394200.93"); // BB e VA com saldos fictícios (carga/LEIA-ME.md)
+        assertThat(bp.totalPassivo()).isEqualByComparingTo("333929.29");
+        assertThat(bp.totalPatrimonioLiquido()).isEqualByComparingTo("60271.64");
 
         BigDecimal somaDosTitulares = BigDecimal.ZERO;
         for (Titularidade t : Titularidade.values()) {
