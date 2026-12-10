@@ -9,6 +9,7 @@
 <body>
   <script src="js/utils.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/radar.js"></script>
   <script>
     const main = montarLayout("painel", "Painel Principal");
 
@@ -32,6 +33,7 @@
           <div class="kpi-card"><div class="kpi-label">Patrimônio Líquido</div><div class="kpi-value">${formatMoney(bp.totalPatrimonioLiquido)}</div>
             <div class="kpi-sub">Resultado do exercício: ${formatMoney(bp.resultadoExercicio)}</div></div>
         </div>
+        <div id="radar"></div>
         <div class="hub-grid">
           ${ROTAS.filter(r => r.id !== "painel").map(r => `
             <a class="hub-card" style="text-decoration:none;color:inherit" href="${r.href}">
@@ -53,6 +55,7 @@
             </table>
           </div>
         </div>`;
+      await renderRadar(document.getElementById("radar"));
     }
 
     tentar(carregar);

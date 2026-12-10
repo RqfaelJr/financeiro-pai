@@ -1,6 +1,7 @@
 package junior.rafael.financeiro.repository;
 
 import junior.rafael.financeiro.domain.conta.Conta;
+import junior.rafael.financeiro.domain.conta.Regime;
 import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
 import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
@@ -63,6 +64,48 @@ public interface PartidaRepository extends JpaRepository<Partida, Long> {
             """)
     BigDecimal gastosVariaveis(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
                                @Param("debito") Natureza debito);
+
+    /** Caixa livre (1.1.1.x) no início do mês: tudo antes dele mais a abertura, que é datada no próprio mês. */
+    @Query("""
+            select coalesce(sum(case when p.natureza = :debito then p.valor else -p.valor end), 0)
+            from Partida p
+            where p.conta.codigo like '1.1.1.%'
+              and (p.lancamento.data < :inicio or (p.lancamento.origem = :abertura and p.lancamento.data <= :fim))
+            """)
+    BigDecimal caixaLivreNoInicio(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
+                                  @Param("abertura") OrigemLancamento abertura, @Param("debito") Natureza debito);
+
+    /**
+     * [código, natureza, soma] das receitas, despesas e aportes (classes 4, 3 e 1.2) realizados no período, sem as
+     * contas do VA, sem a abertura e sem os pagamentos de parcela (nem seus estornos), que contam por contrato.
+     */
+    @Query("""
+            select p.conta.codigo, p.natureza, sum(p.valor)
+            from Partida p join p.lancamento l left join l.estornoDe o
+            where l.data between :inicio and :fim
+              and l.origem not in :excluidas
+              and (o is null or o.origem <> :parcela)
+              and (p.conta.codigo like '3.%' or p.conta.codigo like '4.%' or p.conta.codigo like '1.2.%')
+              and (p.conta.regime is null or p.conta.regime <> :va)
+            group by p.conta.codigo, p.natureza
+            """)
+    List<Object[]> realizadoPorConta(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
+                                     @Param("excluidas") Collection<OrigemLancamento> excluidas,
+                                     @Param("parcela") OrigemLancamento parcela, @Param("va") Regime va);
+
+    /** [id do contrato, valor pago (amortização + juros)] das parcelas pagas no período e não estornadas. */
+    @Query("""
+            select pc.contrato.id, sum(p.valor)
+            from Partida p, Partida pc
+            where pc.lancamento = p.lancamento and pc.contrato is not null
+              and p.natureza = :debito
+              and p.lancamento.origem = :parcela
+              and p.lancamento.data between :inicio and :fim
+              and not exists (select e from Lancamento e where e.estornoDe = p.lancamento)
+            group by pc.contrato.id
+            """)
+    List<Object[]> parcelasPagasPorContrato(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
+                                            @Param("parcela") OrigemLancamento parcela, @Param("debito") Natureza debito);
 
     /** Σ créditos − Σ débitos das partidas vinculadas ao contrato. */
     @Query("""
