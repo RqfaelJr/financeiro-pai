@@ -1,44 +1,28 @@
 package junior.rafael.financeiro.response;
 
-import junior.rafael.financeiro.domain.Lancamento;
+import junior.rafael.financeiro.domain.lancamento.Lancamento;
+import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
+import junior.rafael.financeiro.domain.lancamento.Titularidade;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
-public record LancamentoResponse(Long id,
-                                 String debito,
-                                 String credito,
-                                 String descricao,
-                                 LocalDate data,
-                                 BigDecimal valor,
-                                 Boolean ativoNegativo,
-                                 Boolean passivoNegativo,
-                                 Boolean receitasNegativo,
-                                 Boolean despesasNegativo,
-                                 Boolean comparativoErrado){
-    public LancamentoResponse(Lancamento lancamento,
-                              Boolean ativoNegativo,
-                              Boolean passivoNegativo,
-                              Boolean receitasNegativo,
-                              Boolean despesasNegativo,
-                              Boolean comparativoErrado) {
-        this(
-                lancamento.getId(),
-                lancamento.getDebito().getNome(),
-                lancamento.getCredito().getNome(),
-                lancamento.getDescricao(),
-                lancamento.getData(),
-                lancamento.getValor(),
-                ativoNegativo,
-                passivoNegativo,
-                receitasNegativo,
-                despesasNegativo,
-                comparativoErrado
-        );
+public record LancamentoResponse(
+        Long id,
+        LocalDate data,
+        String historico,
+        Titularidade titularidade,
+        String categoria,
+        String idExterno,
+        OrigemLancamento origem,
+        BigDecimal valor,
+        List<PartidaResponse> partidas
+) {
+
+    public static LancamentoResponse fromEntity(Lancamento l) {
+        return new LancamentoResponse(l.getId(), l.getData(), l.getHistorico(), l.getTitularidade(), l.getCategoria(),
+                l.getIdExterno(), l.getOrigem(), l.totalDebitos(),
+                l.getPartidas().stream().map(PartidaResponse::fromEntity).toList());
     }
-
-    public static LancamentoResponse fromEntity(Lancamento lancamento) {
-        return new LancamentoResponse(lancamento, null, null, null, null, null);
-    }
-
 }

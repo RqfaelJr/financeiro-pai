@@ -1,13 +1,11 @@
 package junior.rafael.financeiro;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+@IntegrationTest
 class FinanceiroApplicationTests {
 
     @Test
     void contextLoads() {
     }
-
 }
