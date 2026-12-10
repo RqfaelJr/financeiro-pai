@@ -4,6 +4,7 @@ const ROTAS = [
   { id: "painel", titulo: "🏠 Painel Principal", href: "index.html" },
   { id: "cadastros", titulo: "📝 Cadastros", href: "pages/cadastros.html" },
   { id: "lancamentos", titulo: "💳 Lançamentos", href: "pages/lancamentos.html" },
+  { id: "orcamento", titulo: "📊 Orçamento", href: "pages/orcamento.html" },
   { id: "relatorios", titulo: "📈 Relatórios", href: "pages/relatorios.html" },
   { id: "importacao", titulo: "🔄 Importação", href: "pages/importacao.html" }
 ];
