@@ -48,6 +48,7 @@ class ImportacaoOrcamentoTest {
         conta("4.2.1.01", "Rendas Extras", null);
         conta("3.1.2.02", "Telecomunicações", Titularidade.COMUM);
         conta("3.4.1.01", "Despesas Pessoais — Rafael", Titularidade.RAFAEL);
+        contaService.criar(new ContaRequest("3.4.1.03", "Lazer & Diversos", ClassificacaoDfc.OPERACIONAL, null, null, true));
         conta("1.2.2.01", "Previdência Privada", Titularidade.RAFAEL);
         emprestimos = conta("2.1.1.01", "Empréstimos", Titularidade.RAFAEL);
     }
@@ -75,7 +76,7 @@ class ImportacaoOrcamentoTest {
                 .item("2.1.1.01", "Empréstimo X", todos(200))
                 .total("TOTAL PARCELAS MÍNIMAS DÍVIDAS (C)", todos(200))
                 .secao("3.0.0.00", "4. GASTOS VARIÁVEIS (TETO RÍGIDO - NORMA 3: MÁX. R$ 1.600/MÊS)")
-                .item("3.4.1.01", "Gastos Variáveis — Lazer", todos(400))
+                .item("3.4.1.03", "Gastos Variáveis — Lazer", todos(400))
                 .total("TOTAL GASTOS VARIÁVEIS (TETO) (D)", todos(400))
                 .total("TOTAL SAÍDAS OPERACIONAIS (E = B + C + D)", todos(1070))
                 .secao("—", "5. DEMONSTRATIVO DE RESULTADO ORÇAMENTÁRIO (REGIME DE COMPETÊNCIA)")
@@ -177,6 +178,20 @@ class ImportacaoOrcamentoTest {
                 .hasFieldOrPropertyWithValue("codigo", "CONTA_INEXISTENTE")
                 .hasMessageContaining("4.9.9.99");
         assertThat(orcamentoService.grade(2027, null).itens()).isEmpty();
+    }
+
+    @Test
+    void gastoVariavelEmContaFixaApontaALinha() {
+        PlanilhaOrcamento errada = new PlanilhaOrcamento()
+                .secao("3.0.0.00", "4. GASTOS VARIÁVEIS (TETO RÍGIDO - NORMA 3: MÁX. R$ 1.600/MÊS)")
+                .item("3.4.1.01", "Gastos Variáveis — Lazer", todos(400))
+                .total("TOTAL GASTOS VARIÁVEIS (TETO) (D)", todos(400));
+
+        assertThatThrownBy(() -> importacao.importar(2027, errada.bytes(), false))
+                .isInstanceOf(RegraContabilException.class)
+                .hasFieldOrPropertyWithValue("codigo", "GRUPO_INVALIDO")
+                .hasMessageContaining("Linha 4")
+                .hasMessageContaining("3.4.1.01");
     }
 
     @Test

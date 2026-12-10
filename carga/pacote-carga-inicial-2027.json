@@ -312,6 +312,22 @@
       "status": "ATIVA"
     },
     {
+      "codigo": "3.2.1.02",
+      "titulo": "Gastos Variáveis — Transporte e Mobilidade",
+      "classe": "3 - VPD (Despesas)",
+      "subgrupo": "Despesa Variável",
+      "natureza": "DEVEDORA",
+      "tipo": "ANALITICA",
+      "titularidade": "COMUM",
+      "classificacaoDfc": "Operacional",
+      "regime": "CAIXA",
+      "saldoInicial": 0,
+      "tetoMensalReferencia": 0,
+      "foraCaixaLivre": false,
+      "status": "ATIVA",
+      "gastoVariavel": true
+    },
+    {
       "codigo": "3.2.2.01",
       "titulo": "Seguro e Licenciamento de Veículo (Honda/Biz 125)",
       "classe": "3 - VPD (Despesas)",
@@ -372,6 +388,22 @@
       "status": "ATIVA"
     },
     {
+      "codigo": "3.3.2.03",
+      "titulo": "Gastos Variáveis — Alimentação e Supermercado",
+      "classe": "3 - VPD (Despesas)",
+      "subgrupo": "Despesa Variável",
+      "natureza": "DEVEDORA",
+      "tipo": "ANALITICA",
+      "titularidade": "COMUM",
+      "classificacaoDfc": "Operacional",
+      "regime": "CAIXA",
+      "saldoInicial": 0,
+      "tetoMensalReferencia": 0,
+      "foraCaixaLivre": false,
+      "status": "ATIVA",
+      "gastoVariavel": true
+    },
+    {
       "codigo": "3.4.1.01",
       "titulo": "Despesas Pessoais — Rafael",
       "classe": "3 - VPD (Despesas)",
@@ -402,6 +434,22 @@
       "status": "ATIVA"
     },
     {
+      "codigo": "3.4.1.03",
+      "titulo": "Gastos Variáveis — Lazer e Diversos",
+      "classe": "3 - VPD (Despesas)",
+      "subgrupo": "Despesa Variável",
+      "natureza": "DEVEDORA",
+      "tipo": "ANALITICA",
+      "titularidade": "COMUM",
+      "classificacaoDfc": "Operacional",
+      "regime": "CAIXA",
+      "saldoInicial": 0,
+      "tetoMensalReferencia": 0,
+      "foraCaixaLivre": false,
+      "status": "ATIVA",
+      "gastoVariavel": true
+    },
+    {
       "codigo": "3.4.2.01",
       "titulo": "Saúde, Odontologia e Medicamentos",
       "classe": "3 - VPD (Despesas)",
@@ -430,6 +478,22 @@
       "tetoMensalReferencia": 794.04,
       "foraCaixaLivre": false,
       "status": "ATIVA"
+    },
+    {
+      "codigo": "3.4.2.03",
+      "titulo": "Gastos Variáveis — Saúde Preventiva e Farmácia",
+      "classe": "3 - VPD (Despesas)",
+      "subgrupo": "Despesa Variável",
+      "natureza": "DEVEDORA",
+      "tipo": "ANALITICA",
+      "titularidade": "COMUM",
+      "classificacaoDfc": "Operacional",
+      "regime": "CAIXA",
+      "saldoInicial": 0,
+      "tetoMensalReferencia": 0,
+      "foraCaixaLivre": false,
+      "status": "ATIVA",
+      "gastoVariavel": true
     },
     {
       "codigo": "3.5.1.01",

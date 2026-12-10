@@ -54,6 +54,16 @@ public interface PartidaRepository extends JpaRepository<Partida, Long> {
                         @Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
                         @Param("titularidades") Collection<Titularidade> titularidades);
 
+    /** Σ débitos − Σ créditos nas contas de gasto variável (Norma 3) no período; estornos já descontam. */
+    @Query("""
+            select coalesce(sum(case when p.natureza = :debito then p.valor else -p.valor end), 0)
+            from Partida p
+            where p.conta.gastoVariavel = true
+              and p.lancamento.data between :inicio and :fim
+            """)
+    BigDecimal gastosVariaveis(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
+                               @Param("debito") Natureza debito);
+
     /** Σ créditos − Σ débitos das partidas vinculadas ao contrato. */
     @Query("""
             select coalesce(sum(case when p.natureza = :debito then -p.valor else p.valor end), 0)

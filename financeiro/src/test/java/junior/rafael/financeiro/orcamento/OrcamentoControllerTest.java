@@ -31,7 +31,7 @@ class OrcamentoControllerTest {
     @Test
     void importaPlanilhaConsultaGradeEditaComMotivo() throws Exception {
         contaService.criar(new ContaRequest("4.1.1.01", "Salários — Rafael", ClassificacaoDfc.OPERACIONAL, null, Titularidade.RAFAEL));
-        Conta saude = contaService.criar(new ContaRequest("3.4.2.01", "Saúde", ClassificacaoDfc.OPERACIONAL, null, Titularidade.COMUM));
+        Conta saude = contaService.criar(new ContaRequest("3.4.2.03", "Farmácia eventual", ClassificacaoDfc.OPERACIONAL, null, Titularidade.COMUM, true));
         byte[] xlsx = new junior.rafael.financeiro.support.PlanilhaOrcamento()
                 .secao("4.0.0.00", "1. RECEITAS LÍQUIDAS (CLASSE 4 — VPA)")
                 .item("4.1.1.01", "Salário", todos(5000))

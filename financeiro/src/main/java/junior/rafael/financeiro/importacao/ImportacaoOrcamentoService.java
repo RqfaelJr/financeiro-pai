@@ -55,8 +55,16 @@ public class ImportacaoOrcamentoService {
         Map<String, Conta> contas = contas(linhas);
         exigirRubricasUnicas(linhas);
         Map<Linha, GrupoOrcamentario> grupos = new HashMap<>();
+        List<String> errosDeGrupo = new ArrayList<>();
         for (Linha l : linhas) {
-            grupos.put(l, grupo(l, contas.get(l.codigoConta())));
+            try {
+                grupos.put(l, grupo(l, contas.get(l.codigoConta())));
+            } catch (RegraContabilException e) {
+                errosDeGrupo.add(e.getMessage());
+            }
+        }
+        if (!errosDeGrupo.isEmpty()) {
+            throw new RegraContabilException("GRUPO_INVALIDO", String.join("; ", errosDeGrupo));
         }
 
         int criados = 0;
@@ -125,10 +133,15 @@ public class ImportacaoOrcamentoService {
         }
     }
 
-    /** Seção 4 é teto de gasto variável; nas demais o grupo sai da conta. */
+    /**
+     * Seção 4 é teto de gasto variável e exige conta de gasto variável; despesa da seção 2 exige conta fixa.
+     * Nas demais o grupo sai da conta.
+     */
     private static GrupoOrcamentario grupo(Linha l, Conta conta) {
+        GrupoOrcamentario pedido = l.secao() == 4 ? GrupoOrcamentario.GASTO_VARIAVEL
+                : l.secao() == 2 && conta.classe() == 3 ? GrupoOrcamentario.DESPESA_FIXA_SAUDE : null;
         try {
-            return OrcamentoService.grupo(conta, l.secao() == 4 ? GrupoOrcamentario.GASTO_VARIAVEL : null);
+            return OrcamentoService.grupo(conta, pedido);
         } catch (RegraContabilException e) {
             throw new RegraContabilException(e.getCodigo(), "Linha " + l.numero() + ": " + e.getMessage());
         }

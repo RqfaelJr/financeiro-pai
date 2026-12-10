@@ -125,17 +125,13 @@ function modalItem(id) {
     corpo: `
       <div class="grid-2">
         <div class="form-group"><label>Conta</label>
-          <select class="form-control" id="mConta" ${i ? "disabled" : ""} onchange="ajustarGrupo()">
-            ${opcoesConta(contas, i ? i.contaId : null)}</select></div>
+          <select class="form-control" id="mConta" ${i ? "disabled" : ""}>
+            ${opcoesConta(contas, i ? i.contaId : null)}</select>
+          <small>Conta marcada como gasto variável vira teto da Norma 3.</small></div>
         <div class="form-group"><label>Rubrica</label>
           <input class="form-control" id="mRubrica" value="${escapeHtml(i ? i.rubrica : "")}" /></div>
         <div class="form-group"><label>Titular</label>
           <select class="form-control" id="mTitular"><option value="">Sugerido pela conta</option>${opcoesTitular(i && i.titularidade)}</select></div>
-        <div class="form-group" id="grupoDespesa"><label>Tipo de despesa</label>
-          <select class="form-control" id="mGrupo">
-            <option value="DESPESA_FIXA_SAUDE" ${i && i.grupo === "DESPESA_FIXA_SAUDE" ? "selected" : ""}>Despesa fixa</option>
-            <option value="GASTO_VARIAVEL" ${i && i.grupo === "GASTO_VARIAVEL" ? "selected" : ""}>Gasto variável (teto Norma 3)</option>
-          </select></div>
       </div>
       <div class="form-group"><label>Descrição / nota explicativa</label>
         <input class="form-control" id="mDescricao" value="${escapeHtml(i ? i.descricao || "" : "")}" /></div>
@@ -149,13 +145,6 @@ function modalItem(id) {
     rodape: `<button type="button" class="btn" onclick="fecharModal()">Cancelar</button>
              <button type="button" class="btn btn-primary" onclick="salvarItem(${i ? i.id : "null"})">Salvar</button>`
   });
-  ajustarGrupo();
-}
-
-/** Só despesas (classe 3) escolhem entre fixa e variável; os demais grupos saem da conta. */
-function ajustarGrupo() {
-  const conta = contas.find(c => c.id === Number(document.getElementById("mConta").value));
-  document.getElementById("grupoDespesa").style.display = conta && conta.codigo.startsWith("3.") ? "" : "none";
 }
 
 function replicarJaneiro() {
@@ -165,14 +154,12 @@ function replicarJaneiro() {
 
 async function salvarItem(id) {
   const contaId = Number(document.getElementById("mConta").value);
-  const conta = contas.find(c => c.id === contaId);
   const body = {
     exercicio,
     contaId,
     rubrica: document.getElementById("mRubrica").value.trim(),
     descricao: document.getElementById("mDescricao").value.trim() || null,
     titularidade: document.getElementById("mTitular").value || null,
-    grupo: conta && conta.codigo.startsWith("3.") ? document.getElementById("mGrupo").value : null,
     valores: [...document.querySelectorAll("#modalBody .mes")].map(c => parseNumber(c.value)),
     motivo: document.getElementById("mMotivo").value.trim() || null
   };

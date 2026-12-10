@@ -5,12 +5,15 @@ import junior.rafael.financeiro.request.ItemOrcamentoRequest;
 import junior.rafael.financeiro.response.AlteracaoOrcamentariaResponse;
 import junior.rafael.financeiro.response.ItemOrcamentoResponse;
 import junior.rafael.financeiro.response.OrcamentoResponse;
+import junior.rafael.financeiro.response.TetoVariavelResponse;
 import junior.rafael.financeiro.service.OrcamentoService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -36,6 +39,12 @@ public class OrcamentoController {
     @PutMapping("/itens/{id}")
     public ItemOrcamentoResponse editar(@PathVariable Long id, @RequestBody ItemOrcamentoRequest request) {
         return orcamentoService.editar(id, request);
+    }
+
+    /** Norma 3: consumo do teto de gastos variáveis no mês e na semana da data. */
+    @GetMapping("/teto-variavel")
+    public TetoVariavelResponse tetoVariavel(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data) {
+        return orcamentoService.tetoVariavel(data);
     }
 
     @GetMapping("/alteracoes")

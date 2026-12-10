@@ -32,8 +32,14 @@ public record PacoteCargaInicial(
             String titularidade,
             String classificacaoDfc,
             String regime,
-            BigDecimal saldoInicial
+            BigDecimal saldoInicial,
+            Boolean gastoVariavel
     ) {
+
+        public ContaImportada(String codigo, String titulo, String titularidade, String classificacaoDfc, String regime,
+                              BigDecimal saldoInicial) {
+            this(codigo, titulo, titularidade, classificacaoDfc, regime, saldoInicial, null);
+        }
     }
 
     /**

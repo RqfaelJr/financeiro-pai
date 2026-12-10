@@ -5,6 +5,8 @@ let contasLancaveis = [];
 let lancamentos = [];
 let titularEditadoAMao = false;
 let mesesFechados = new Set();
+let tetosPorData = {};
+let lancamentoEditado = null;
 
 const hoje = hojeISO();
 main.innerHTML = `
@@ -30,6 +32,7 @@ async function carregar() {
   [contasLancaveis, lancamentos, periodos] = await Promise.all([
     api("/contas", { params: { lancaveis: true } }), api("/lancamentos"), api("/periodos")]);
   mesesFechados = new Set(periodos.fechados);
+  tetosPorData = {};
   renderLista();
 }
 
@@ -87,11 +90,12 @@ function renderLista() {
 function modalLancamento(id) {
   const l = lancamentos.find(x => x.id === id);
   titularEditadoAMao = Boolean(l);
+  lancamentoEditado = l || null;
   abrirModal({
     titulo: l ? "Editar lançamento" : "Novo lançamento",
     corpo: `
       <div class="grid-2">
-        <div class="form-group"><label>Data de competência</label><input type="date" class="form-control" id="mData" value="${l ? l.data : hoje}" /></div>
+        <div class="form-group"><label>Data de competência</label><input type="date" class="form-control" id="mData" value="${l ? l.data : hoje}" onchange="avisoNorma3()" /></div>
         <div class="form-group"><label>Titular</label>
           <select class="form-control" id="mTitular" onchange="titularEditadoAMao = true">${opcoesTitular(l ? l.titularidade : "COMUM")}</select></div>
         <div class="form-group"><label>Categoria</label><input class="form-control" id="mCategoria" value="${escapeHtml(l ? l.categoria : "")}" /></div>
@@ -100,7 +104,8 @@ function modalLancamento(id) {
       <h4 style="margin:12px 0 8px">Partidas</h4>
       <div id="linhasPartidas"></div>
       <button type="button" class="btn btn-sm" onclick="adicionarLinha()">+ Linha</button>
-      <div class="totais-partidas" id="totais"></div>`,
+      <div class="totais-partidas" id="totais"></div>
+      <div id="avisoNorma3" style="margin-top:12px"></div>`,
     rodape: `<button type="button" class="btn" onclick="fecharModal()">Cancelar</button>
              <button type="button" class="btn btn-primary" id="btnSalvar" onclick="salvar(${l ? l.id : "null"})">Salvar</button>`
   });
@@ -151,6 +156,49 @@ function atualizarTotais() {
     <span>Créditos: <strong>${formatMoney(c / 100)}</strong></span>
     <span class="badge ${valido ? "badge-success" : "badge-danger"}">${valido ? "Equilibrado ✓" : `Diferença ${formatMoney((d - c) / 100)}`}</span>`;
   document.getElementById("btnSalvar").disabled = !valido;
+  avisoNorma3();
+}
+
+/* ------------------------- Norma 3: teto de gastos variáveis ------------------------- */
+
+/** Débitos − créditos nas contas de gasto variável. */
+function valorVariavel(partidas) {
+  return partidas.reduce((s, p) => {
+    const conta = contasLancaveis.find(c => c.id === p.contaId);
+    if (!conta || !conta.gastoVariavel) return s;
+    return s + (p.natureza === "D" ? Number(p.valor) : -Number(p.valor));
+  }, 0);
+}
+
+function tetoDe(data) {
+  if (!tetosPorData[data]) tetosPorData[data] = api("/orcamento/teto-variavel", { params: { data } });
+  return tetosPorData[data];
+}
+
+/** Aviso amarelo em 80% e vermelho em 100% do teto, contando este lançamento; nunca bloqueia. */
+async function avisoNorma3() {
+  const el = document.getElementById("avisoNorma3");
+  const data = document.getElementById("mData") && document.getElementById("mData").value;
+  const valor = valorVariavel(lerPartidas());
+  if (!el || !data || valor <= 0) { if (el) el.innerHTML = ""; return; }
+  let teto;
+  try { teto = await tetoDe(data); } catch (e) { el.innerHTML = ""; return; }
+  // Na edição, o valor antigo já está no consumido do período em que o lançamento estava
+  const antigo = p => lancamentoEditado && lancamentoEditado.data >= p.inicio && lancamentoEditado.data <= p.fim
+    ? valorVariavel(lancamentoEditado.partidas) : 0;
+  const linha = (rotulo, p) => {
+    if (p.nivel === "SEM_TETO") return { nivel: 0, texto: `${rotulo}: sem teto no orçamento` };
+    const consumo = Number(p.consumido) - antigo(p) + valor;
+    const pct = consumo / Number(p.teto) * 100;
+    return { nivel: pct >= 100 ? 2 : pct >= 80 ? 1 : 0,
+      texto: `${rotulo}: ${formatMoney(consumo)} de ${formatMoney(p.teto)} (${pct.toFixed(0)}%)` };
+  };
+  const mes = linha("Mês", teto.mes);
+  const semana = linha(`Semana ${formatDateBR(teto.semana.inicio).slice(0, 5)}–${formatDateBR(teto.semana.fim).slice(0, 5)}`, teto.semana);
+  const nivel = Math.max(mes.nivel, semana.nivel);
+  el.innerHTML = `<div class="alert-box ${["alert-info", "alert-warning", "alert-danger"][nivel]}">
+    <strong>Norma 3 — gastos variáveis${nivel === 2 ? ": teto estourado" : nivel === 1 ? ": acima de 80% do teto" : ""}</strong><br>
+    ${mes.texto} · ${semana.texto}<br><small>Com este lançamento. O aviso não impede salvar.</small></div>`;
 }
 
 async function salvar(id) {

@@ -122,11 +122,13 @@ class OrcamentoServiceTest {
 
     @Test
     void itemCriadoPelaTelaRegistraAlteracoesAPartirDeZero() {
-        ItemOrcamentoResponse item = orcamentoService.criar(new ItemOrcamentoRequest(2027, saude.getId(),
-                "Farmácia eventual", null, null, GrupoOrcamentario.GASTO_VARIAVEL, meses("150.00"), "Teto de farmácia"));
+        Conta farmacia = contaService.criar(new ContaRequest("3.4.2.03", "Farmácia eventual", ClassificacaoDfc.OPERACIONAL,
+                null, Titularidade.COMUM, true));
+        ItemOrcamentoResponse item = orcamentoService.criar(new ItemOrcamentoRequest(2027, farmacia.getId(),
+                "Farmácia eventual", null, null, null, meses("150.00"), "Teto de farmácia"));
 
         assertThat(item.titularidade()).isEqualTo(Titularidade.COMUM); // sugerida pela conta
-        assertThat(item.grupo()).isEqualTo(GrupoOrcamentario.GASTO_VARIAVEL);
+        assertThat(item.grupo()).isEqualTo(GrupoOrcamentario.GASTO_VARIAVEL); // a conta é de gasto variável
         List<AlteracaoOrcamentariaResponse> alteracoes = orcamentoService.alteracoes(2027);
         assertThat(alteracoes).hasSize(12).allSatisfy(a -> {
             assertThat(a.valorAnterior()).isEqualByComparingTo("0");
@@ -172,6 +174,14 @@ class OrcamentoServiceTest {
     void parcelaDeDividaNaoEItemDigitado() {
         assertThatThrownBy(() -> orcamentoService.criar(new ItemOrcamentoRequest(2027, passivo.getId(),
                 "Parcela", null, null, null, meses("100.00"), "teste")))
+                .isInstanceOf(RegraContabilException.class)
+                .hasFieldOrPropertyWithValue("codigo", "GRUPO_INVALIDO");
+    }
+
+    @Test
+    void tetoVariavelSoEmContaDeGastoVariavel() {
+        assertThatThrownBy(() -> orcamentoService.criar(new ItemOrcamentoRequest(2027, saude.getId(),
+                "Farmácia", null, null, GrupoOrcamentario.GASTO_VARIAVEL, meses("100.00"), "teste")))
                 .isInstanceOf(RegraContabilException.class)
                 .hasFieldOrPropertyWithValue("codigo", "GRUPO_INVALIDO");
     }

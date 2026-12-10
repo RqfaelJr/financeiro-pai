@@ -3,6 +3,7 @@ package junior.rafael.financeiro.service;
 import junior.rafael.financeiro.domain.conta.Conta;
 import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
 import junior.rafael.financeiro.domain.contrato.StatusContrato;
+import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.domain.orcamento.AlteracaoOrcamentaria;
@@ -18,11 +19,13 @@ import junior.rafael.financeiro.request.ItemOrcamentoRequest;
 import junior.rafael.financeiro.response.AlteracaoOrcamentariaResponse;
 import junior.rafael.financeiro.response.ItemOrcamentoResponse;
 import junior.rafael.financeiro.response.OrcamentoResponse;
+import junior.rafael.financeiro.response.TetoVariavelResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
@@ -122,6 +125,38 @@ public class OrcamentoService {
         return YearMonth.from(ContratoService.DATA_CARGA);
     }
 
+    /**
+     * Norma 3: teto do mês = soma das rubricas GASTO_VARIAVEL (todos os titulares); consumo = despesas lançadas nas
+     * contas de gasto variável. A semana é um quarto do teto, em blocos de 7 dias a partir do dia 1; a última
+     * semana vai do dia 22 ao fim do mês.
+     */
+    @Transactional(readOnly = true)
+    public TetoVariavelResponse tetoVariavel(LocalDate data) {
+        YearMonth mes = YearMonth.from(data);
+        BigDecimal tetoMes = itemRepository.findByExercicioOrderByContaCodigoAscIdAsc(mes.getYear()).stream()
+                .filter(i -> i.getGrupo() == GrupoOrcamentario.GASTO_VARIAVEL)
+                .map(i -> i.getValores().get(mes.getMonthValue() - 1))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        int semana = Math.min((data.getDayOfMonth() - 1) / 7, 3);
+        LocalDate inicioSemana = mes.atDay(semana * 7 + 1);
+        LocalDate fimSemana = semana == 3 ? mes.atEndOfMonth() : inicioSemana.plusDays(6);
+        return new TetoVariavelResponse(data,
+                periodo(mes.atDay(1), mes.atEndOfMonth(), tetoMes),
+                periodo(inicioSemana, fimSemana, tetoMes.divide(BigDecimal.valueOf(4), 2, RoundingMode.HALF_EVEN)));
+    }
+
+    private TetoVariavelResponse.Periodo periodo(LocalDate inicio, LocalDate fim, BigDecimal teto) {
+        BigDecimal consumido = partidaRepository.gastosVariaveis(inicio, fim, Natureza.D);
+        BigDecimal disponivel = teto.subtract(consumido).max(BigDecimal.ZERO);
+        if (teto.signum() == 0) {
+            return new TetoVariavelResponse.Periodo(inicio, fim, teto, consumido, disponivel, null, "SEM_TETO");
+        }
+        BigDecimal percentual = consumido.multiply(BigDecimal.valueOf(100)).divide(teto, 1, RoundingMode.HALF_EVEN);
+        String nivel = percentual.compareTo(BigDecimal.valueOf(100)) >= 0 ? "VERMELHO"
+                : percentual.compareTo(BigDecimal.valueOf(80)) >= 0 ? "AMARELO" : "VERDE";
+        return new TetoVariavelResponse.Periodo(inicio, fim, teto, consumido, disponivel, percentual, nivel);
+    }
+
     /** Item novo pela tela: cada mês com valor vira alteração a partir de zero (crédito adicional). */
     @Transactional
     public ItemOrcamentoResponse criar(ItemOrcamentoRequest request) {
@@ -203,8 +238,8 @@ public class OrcamentoService {
     }
 
     /**
-     * Grupo pela conta: 4.1/4.2/4.3 receitas, 1.2 aporte de previdência, classe 3 despesa fixa ou gasto variável.
-     * Parcelas de dívida (classe 2) não são digitadas: vêm dos contratos.
+     * Grupo pela conta: 4.1/4.2/4.3 receitas, 1.2 aporte de previdência, classe 3 despesa fixa ou, se a conta é de
+     * gasto variável, teto da Norma 3. Parcelas de dívida (classe 2) não são digitadas: vêm dos contratos.
      */
     public static GrupoOrcamentario grupo(Conta conta, GrupoOrcamentario pedido) {
         String codigo = conta.getCodigo();
@@ -218,7 +253,12 @@ public class OrcamentoService {
         } else if (codigo.startsWith("1.2.")) {
             grupo = GrupoOrcamentario.APORTE_PREVIDENCIA;
         } else if (conta.classe() == 3) {
-            grupo = pedido == GrupoOrcamentario.GASTO_VARIAVEL ? pedido : GrupoOrcamentario.DESPESA_FIXA_SAUDE;
+            grupo = conta.isGastoVariavel() ? GrupoOrcamentario.GASTO_VARIAVEL : GrupoOrcamentario.DESPESA_FIXA_SAUDE;
+            if (pedido != null && pedido != grupo) {
+                throw new RegraContabilException("GRUPO_INVALIDO", conta.isGastoVariavel()
+                        ? "A conta " + codigo + " é de gasto variável (Norma 3): o orçamento dela é teto variável"
+                        : "Teto de gasto variável só em conta marcada como gasto variável; " + codigo + " é despesa fixa");
+            }
         } else {
             throw new RegraContabilException("GRUPO_INVALIDO", "A conta " + codigo + " não recebe orçamento digitado"
                     + (conta.classe() == 2 ? ": parcelas de dívida saem dos contratos" : ""));

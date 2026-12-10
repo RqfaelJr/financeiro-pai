@@ -53,7 +53,7 @@ function linhaConta(c) {
   const patrimonial = c.codigo.startsWith("1.") || c.codigo.startsWith("2.1.") || c.codigo.startsWith("2.2.");
   return `<tr class="${c.status === "INATIVA" ? "linha-inativa" : ""}">
     <td class="nivel-${nivel}">${escapeHtml(c.codigo)}</td>
-    <td class="nivel-${nivel}">${escapeHtml(c.titulo)}</td>
+    <td class="nivel-${nivel}">${escapeHtml(c.titulo)}${c.gastoVariavel ? ` <span class="badge badge-warning" title="Consome o teto da Norma 3">variável</span>` : ""}</td>
     <td>${c.tipo === "SINTETICA" ? "Sintética" : "Analítica"}</td>
     <td>${c.natureza === "DEVEDORA" ? "Devedora" : "Credora"}</td>
     <td>${analitica ? c.classificacaoDfc : ""}</td>
@@ -83,6 +83,9 @@ function modalConta(id) {
           <select class="form-control" id="mRegime">${REGIMES.map(r => `<option value="${r}" ${c && c.regime === r ? "selected" : ""}>${r || "—"}</option>`).join("")}</select></div>
         <div class="form-group"><label>Titular sugerido nos lançamentos</label>
           <select class="form-control" id="mTitular"><option value="">—</option>${opcoesTitular(c && c.titularidadeSugerida)}</select></div>
+        <div class="form-group"><label>Norma 3</label>
+          <label style="font-weight:normal"><input type="checkbox" id="mVariavel" ${c && c.gastoVariavel ? "checked" : ""} />
+            Gasto variável (consome o teto do mês; só despesas 3.x)</label></div>
       </div>`,
     rodape: `<button type="button" class="btn" onclick="fecharModal()">Cancelar</button>
              <button type="button" class="btn btn-primary" onclick="salvarConta(${c ? c.id : "null"})">Salvar</button>`
@@ -95,7 +98,8 @@ async function salvarConta(id) {
     titulo: document.getElementById("mTitulo").value.trim(),
     classificacaoDfc: document.getElementById("mDfc").value,
     regime: document.getElementById("mRegime").value || null,
-    titularidadeSugerida: document.getElementById("mTitular").value || null
+    titularidadeSugerida: document.getElementById("mTitular").value || null,
+    gastoVariavel: document.getElementById("mVariavel").checked
   };
   const ok = await tentar(() => id ? api(`/contas/${id}`, { method: "PUT", body }) : api("/contas", { method: "POST", body }));
   if (ok) { fecharModal(); toast("Conta salva."); render(); }
@@ -188,6 +192,11 @@ function contasDeDisponibilidade() {
   return contas.filter(c => c.tipo === "ANALITICA" && c.status === "ATIVA" && c.codigo.startsWith("1.1."));
 }
 
+/** Empréstimo cai numa disponibilidade (1.1); compra parcelada, na despesa comprada (3.x). */
+function contasDeContrapartida() {
+  return contas.filter(c => c.tipo === "ANALITICA" && c.status === "ATIVA" && (c.codigo.startsWith("1.1.") || c.codigo.startsWith("3.")));
+}
+
 function modalContrato(id) {
   const c = contratos.find(x => x.id === id);
   abrirModal({
@@ -208,8 +217,8 @@ function modalContrato(id) {
         <div class="form-group"><label><input type="checkbox" id="mFolha" ${c && c.descontoEmFolha ? "checked" : ""} /> Parcela descontada em folha (paga pela 1.1.3.01)</label></div>
         ${c ? "" : `
         <div class="form-group"><label>Data da contratação</label><input class="form-control" id="mData" type="date" value="${hojeISO()}" /></div>
-        <div class="form-group"><label>Justificativa (Norma 1 — exigida após 01/01/2027)</label><input class="form-control" id="mJustificativa" /></div>
-        <div class="form-group"><label>Conta que recebe o valor (contrato após 01/01/2027)</label><select class="form-control" id="mContrapartida"><option value="">—</option>${opcoesConta(contasDeDisponibilidade())}</select></div>`}
+        <div class="form-group"><label>Justificativa (Norma 1 — empréstimo novo, ou compra no cartão cuja parcela não cabe no teto do mês)</label><input class="form-control" id="mJustificativa" /></div>
+        <div class="form-group"><label>Contrapartida (contrato após 01/01/2027): conta que recebe o dinheiro ou despesa da compra</label><select class="form-control" id="mContrapartida"><option value="">—</option>${opcoesConta(contasDeContrapartida())}</select></div>`}
       </div>`,
     rodape: `<button type="button" class="btn" onclick="fecharModal()">Cancelar</button>
              <button type="button" class="btn btn-primary" onclick="salvarContrato(${c ? c.id : "null"})">Salvar</button>`
