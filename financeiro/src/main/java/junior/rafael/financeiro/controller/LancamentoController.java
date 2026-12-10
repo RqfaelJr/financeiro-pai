@@ -1,5 +1,6 @@
 package junior.rafael.financeiro.controller;
 
+import junior.rafael.financeiro.request.EstornoRequest;
 import junior.rafael.financeiro.request.LancamentoRequest;
 import junior.rafael.financeiro.response.LancamentoResponse;
 import junior.rafael.financeiro.service.LancamentoService;
@@ -35,6 +36,13 @@ public class LancamentoController {
     @Transactional
     public LancamentoResponse editar(@PathVariable Long id, @RequestBody LancamentoRequest request) {
         return LancamentoResponse.fromEntity(lancamentoService.editar(id, request));
+    }
+
+    @PostMapping("/{id}/estorno")
+    @Transactional
+    public ResponseEntity<LancamentoResponse> estornar(@PathVariable Long id, @RequestBody EstornoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(LancamentoResponse.fromEntity(lancamentoService.estornar(id, request)));
     }
 
     @DeleteMapping("/{id}")

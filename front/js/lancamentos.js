@@ -4,6 +4,7 @@ const main = montarLayout("lancamentos", "Lançamentos");
 let contasLancaveis = [];
 let lancamentos = [];
 let titularEditadoAMao = false;
+let mesesFechados = new Set();
 
 const hoje = hojeISO();
 main.innerHTML = `
@@ -25,8 +26,44 @@ main.innerHTML = `
   </div>`;
 
 async function carregar() {
-  [contasLancaveis, lancamentos] = await Promise.all([api("/contas", { params: { lancaveis: true } }), api("/lancamentos")]);
+  let periodos;
+  [contasLancaveis, lancamentos, periodos] = await Promise.all([
+    api("/contas", { params: { lancaveis: true } }), api("/lancamentos"), api("/periodos")]);
+  mesesFechados = new Set(periodos.fechados);
   renderLista();
+}
+
+/** Mês fechado: só estorno. Estorno e estornado não mudam mais. */
+function acoes(l) {
+  if (l.origem === "ESTORNO") return `<span class="badge badge-info">estorno</span>`;
+  if (l.estornado) return `<span class="badge badge-warning">estornado</span>`;
+  const fechado = mesesFechados.has(l.data.slice(0, 7));
+  if (l.origem === "ABERTURA") return fechado ? "<small>mês fechado</small>" : "<small>edite pelo saldo inicial</small>";
+  return `${fechado ? `<small>mês fechado</small>` : `
+    <button type="button" class="btn btn-sm" onclick="modalLancamento(${l.id})">Editar</button>
+    <button type="button" class="btn btn-sm btn-danger-soft" onclick="excluir(${l.id})">Excluir</button>`}
+    <button type="button" class="btn btn-sm" onclick="modalEstorno(${l.id})">Estornar</button>`;
+}
+
+function modalEstorno(id) {
+  const l = lancamentos.find(x => x.id === id);
+  abrirModal({
+    titulo: "Estornar lançamento",
+    corpo: `<p class="page-subtitle" style="margin-bottom:12px">${formatDateBR(l.data)} — ${escapeHtml(l.historico)}
+        (${formatMoney(l.valor)}). O estorno lança as mesmas partidas em sentido inverso, num mês aberto.</p>
+      <div class="grid-2">
+        <div class="form-group"><label>Data do estorno</label><input type="date" class="form-control" id="mDataEstorno" value="${hoje}" /></div>
+        <div class="form-group"><label>Motivo</label><input class="form-control" id="mMotivoEstorno" /></div>
+      </div>`,
+    rodape: `<button type="button" class="btn" onclick="fecharModal()">Cancelar</button>
+             <button type="button" class="btn btn-primary" onclick="estornar(${id})">Estornar</button>`
+  });
+}
+
+async function estornar(id) {
+  const body = { data: document.getElementById("mDataEstorno").value, motivo: document.getElementById("mMotivoEstorno").value.trim() };
+  const ok = await tentar(() => api(`/lancamentos/${id}/estorno`, { method: "POST", body }));
+  if (ok) { fecharModal(); toast("Lançamento estornado."); carregar(); }
 }
 
 function renderLista() {
@@ -43,9 +80,7 @@ function renderLista() {
       <td>${lado(l, "D")}</td><td>${lado(l, "C")}</td>
       <td class="num">${formatMoney(l.valor)}</td>
       <td><small>${l.origem}</small></td>
-      <td class="acoes">${l.origem === "ABERTURA" ? "<small>edite pelo saldo inicial</small>" : `
-        <button type="button" class="btn btn-sm" onclick="modalLancamento(${l.id})">Editar</button>
-        <button type="button" class="btn btn-sm btn-danger-soft" onclick="excluir(${l.id})">Excluir</button>`}</td>
+      <td class="acoes">${acoes(l)}</td>
     </tr>`).join("") || `<tr><td colspan="8">Nenhum lançamento no período.</td></tr>`;
 }
 

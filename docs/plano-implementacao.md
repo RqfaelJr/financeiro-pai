@@ -126,7 +126,7 @@ Implementação:
 ## Fase 2 — janeiro/2027
 
 - [x] **Orçamento 2027:** `ItemOrcamento` e `AlteracaoOrcamentaria`; tela com grade de 12 meses por conta e titular; botão "replicar mês 1 para os 12 meses"; linhas PARCELA_DIVIDA calculadas dos contratos ATIVO e CARENCIA_FUTURA (ATRASADO_ACORDO fora); testes do "ano cheio" da Renegociação BB (R$ 1.390,90 a partir de mai/2027) e do fim do Consignado Marisa em dez/2027. Importação do .xlsx da planilha (aba 6). Design: [2026-12-09-orcamento-2027-design.md](superpowers/specs/2026-12-09-orcamento-2027-design.md)
-- [ ] **Fechamento mensal:** `PeriodoFechado`; botão Fechar mês na tela de Relatórios; bloqueio de edição e exclusão em mês fechado; estorno (`POST /api/v1/lancamentos/{id}/estorno`); reabertura com justificativa
+- [x] **Fechamento mensal:** `PeriodoFechado`; botão Fechar mês na tela de Relatórios; bloqueio de edição e exclusão em mês fechado; estorno (`POST /api/v1/lancamentos/{id}/estorno`); reabertura com justificativa. Decisões: meses fecham em ordem desde jan/2027 e reabrem do último para trás; fechar exige 1.1.3.01 zerada no fim do mês; mês fechado também bloqueia lançamento novo (inclusive abertura e pagamento de parcela); estorno e lançamento estornado ficam imutáveis; estornar ou excluir pagamento de parcela devolve a parcela ao contrato
 - [ ] **Norma 3:** endpoint de consumo do teto VARIAVEL do mês; aviso amarelo em 80% e vermelho em 100% no modal de lançamento, sem bloquear
 - [ ] **Norma 1:** criação de contrato após a carga exige item PARCELA_DIVIDA no orçamento ou justificativa registrada
 - [ ] **Filtros da lista de lançamentos:** período, titularidade, conta (débito ou crédito) e busca textual no histórico

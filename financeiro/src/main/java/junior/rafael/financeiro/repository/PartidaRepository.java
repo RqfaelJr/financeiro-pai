@@ -73,13 +73,14 @@ public interface PartidaRepository extends JpaRepository<Partida, Long> {
     BigDecimal creditosMenosDebitosAte(@Param("contrato") ContratoPassivo contrato, @Param("debito") Natureza debito,
                                        @Param("ate") LocalDate ate, @Param("titularidades") Collection<Titularidade> titularidades);
 
-    /** Parcelas do contrato pagas depois da data (para saber quantas ainda faltavam naquela data). */
+    /** Parcelas do contrato pagas depois da data, sem as estornadas (para saber quantas ainda faltavam naquela data). */
     @Query("""
             select count(distinct p.lancamento)
             from Partida p
             where p.contrato = :contrato
               and p.lancamento.origem = :origem
               and p.lancamento.data > :data
+              and not exists (select e from Lancamento e where e.estornoDe = p.lancamento)
             """)
     long lancamentosDepoisDe(@Param("contrato") ContratoPassivo contrato, @Param("origem") OrigemLancamento origem,
                              @Param("data") LocalDate data);

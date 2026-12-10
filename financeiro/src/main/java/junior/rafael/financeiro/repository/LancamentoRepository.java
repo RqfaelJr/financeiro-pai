@@ -13,4 +13,6 @@ public interface LancamentoRepository extends JpaRepository<Lancamento, Long> {
     Optional<Lancamento> findByIdExterno(String idExterno);
 
     List<Lancamento> findAllByOrderByDataDescIdDesc();
+
+    boolean existsByEstornoDe(Lancamento original);
 }

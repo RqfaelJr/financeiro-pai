@@ -15,8 +15,9 @@ main.innerHTML = `
     <button type="button" class="tab-btn active" data-rel="bp">Balanço Patrimonial</button>
     <button type="button" class="tab-btn" data-rel="balancete">Balancete</button>
     <button type="button" class="tab-btn" data-rel="razao">Razão</button>
+    <button type="button" class="tab-btn" data-rel="fechamento">Fechamento mensal</button>
   </div>
-  <div class="card no-print">
+  <div class="card no-print" id="cardFiltros">
     <div class="filters-row">
       <div class="form-group"><label>Titularidade</label><select class="form-control" id="fTitular">${opcoesTitular("CONSOLIDADO", true)}</select></div>
       <div class="form-group" id="grupoInicio"><label>De</label><input type="date" class="form-control" id="fInicio" value="2027-01-01" /></div>
@@ -35,6 +36,7 @@ main.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () =>
 }));
 
 function ajustarFiltros() {
+  document.getElementById("cardFiltros").style.display = relatorio === "fechamento" ? "none" : "";
   document.getElementById("grupoInicio").style.display = relatorio === "bp" ? "none" : "";
   document.getElementById("grupoConta").style.display = relatorio === "razao" ? "" : "none";
   document.getElementById("rotuloFim").textContent = relatorio === "bp" ? "Posição em" : "Até";
@@ -55,7 +57,9 @@ function selo(ok, textoOk, textoErro) {
 async function emitir() {
   const f = filtros();
   const saida = document.getElementById("saida");
-  if (relatorio === "bp") {
+  if (relatorio === "fechamento") {
+    await renderFechamento(saida);
+  } else if (relatorio === "bp") {
     const bp = await tentar(() => api("/relatorios/bp", { params: { data: f.fim, titularidade: f.titularidade } }));
     if (bp) saida.innerHTML = renderBp(bp, f);
   } else if (relatorio === "balancete") {
