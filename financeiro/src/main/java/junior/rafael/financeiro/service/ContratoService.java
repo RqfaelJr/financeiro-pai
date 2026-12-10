@@ -38,6 +38,8 @@ public class ContratoService {
 
     static final String CONTA_JUROS = "3.5.1.01";
     static final String CONTA_DESCONTOS = "4.3.2.01";
+    static final String CONTA_BANCO = "1.1.1.01";
+    static final String CONTA_FOLHA = "1.1.3.01";
 
     private final ContratoPassivoRepository contratoRepository;
     private final PartidaRepository partidaRepository;
@@ -117,12 +119,13 @@ public class ContratoService {
         return contrato.getSaldoDevedorInicial().add(partidaRepository.creditosMenosDebitos(contrato, Natureza.D));
     }
 
-    /** Juros = saldo atual × taxa mensal; amortização = parcela − juros. */
-    @Transactional(readOnly = true)
+    /** Juros = saldo atual × taxa mensal; amortização = parcela − juros. Pode criar a conta padrão de pagamento. */
+    @Transactional
     public PagamentoParcelaRequest sugerirPagamento(Long id, LocalDate data, Long contaPagamentoId) {
         ContratoPassivo contrato = buscar(id);
         BigDecimal juros = jurosDoMes(contrato);
-        return new PagamentoParcelaRequest(data, contaPagamentoId, juros, contrato.getValorParcela().subtract(juros));
+        Long conta = contaPagamentoId != null ? contaPagamentoId : contaPadraoDePagamento(contrato);
+        return new PagamentoParcelaRequest(data, conta, juros, contrato.getValorParcela().subtract(juros));
     }
 
     @Transactional
@@ -143,7 +146,8 @@ public class ContratoService {
         if (juros.signum() > 0) {
             partidas.add(new PartidaRequest(contaJuros.getId(), Natureza.D, juros));
         }
-        partidas.add(new PartidaRequest(request.contaPagamentoId(), Natureza.C, amortizacao.add(juros)));
+        Long contaPagamento = request.contaPagamentoId() != null ? request.contaPagamentoId() : contaPadraoDePagamento(contrato);
+        partidas.add(new PartidaRequest(contaPagamento, Natureza.C, amortizacao.add(juros)));
 
         Lancamento lancamento = lancamentoService.criar(new LancamentoRequest(request.data(),
                 "Parcela " + contrato.getCredor(), contrato.getTitularidade(), "Parcela de dívida", null, partidas),
@@ -226,6 +230,7 @@ public class ContratoService {
         contrato.setTaxaMensal(request.taxaMensal());
         contrato.setInicioCarencia(request.inicioCarencia());
         contrato.setStatus(request.status());
+        contrato.setDescontoEmFolha(request.descontoEmFolha());
     }
 
     private Conta contaDePassivo(Long contaId) {
@@ -235,6 +240,14 @@ public class ContratoService {
                     "Contrato precisa de uma conta analítica ativa de passivo exigível (2.1 ou 2.2), não " + conta.getCodigo());
         }
         return conta;
+    }
+
+    /** Consignado sai do contracheque (1.1.3.01, conta transitória); o resto, da conta corrente (1.1.1.01). */
+    private Long contaPadraoDePagamento(ContratoPassivo contrato) {
+        Conta conta = contrato.isDescontoEmFolha()
+                ? contaService.obterOuCriar(CONTA_FOLHA, "Folha de Pagamento a Liquidar (Conta Transitória)", ClassificacaoDfc.NAO_SE_APLICA)
+                : contaService.obterOuCriar(CONTA_BANCO, "Banco do Brasil — Conta Corrente", ClassificacaoDfc.NAO_SE_APLICA);
+        return conta.getId();
     }
 
     private BigDecimal jurosDoMes(ContratoPassivo contrato) {

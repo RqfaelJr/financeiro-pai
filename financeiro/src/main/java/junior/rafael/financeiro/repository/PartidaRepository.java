@@ -3,6 +3,7 @@ package junior.rafael.financeiro.repository;
 import junior.rafael.financeiro.domain.conta.Conta;
 import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
 import junior.rafael.financeiro.domain.lancamento.Natureza;
+import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
 import junior.rafael.financeiro.domain.lancamento.Partida;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -60,4 +61,26 @@ public interface PartidaRepository extends JpaRepository<Partida, Long> {
             where p.contrato = :contrato
             """)
     BigDecimal creditosMenosDebitos(@Param("contrato") ContratoPassivo contrato, @Param("debito") Natureza debito);
+
+    /** Σ créditos − Σ débitos das partidas vinculadas ao contrato até a data, para os titulares informados. */
+    @Query("""
+            select coalesce(sum(case when p.natureza = :debito then -p.valor else p.valor end), 0)
+            from Partida p
+            where p.contrato = :contrato
+              and p.lancamento.data <= :ate
+              and p.lancamento.titularidade in :titularidades
+            """)
+    BigDecimal creditosMenosDebitosAte(@Param("contrato") ContratoPassivo contrato, @Param("debito") Natureza debito,
+                                       @Param("ate") LocalDate ate, @Param("titularidades") Collection<Titularidade> titularidades);
+
+    /** Parcelas do contrato pagas depois da data (para saber quantas ainda faltavam naquela data). */
+    @Query("""
+            select count(distinct p.lancamento)
+            from Partida p
+            where p.contrato = :contrato
+              and p.lancamento.origem = :origem
+              and p.lancamento.data > :data
+            """)
+    long lancamentosDepoisDe(@Param("contrato") ContratoPassivo contrato, @Param("origem") OrigemLancamento origem,
+                             @Param("data") LocalDate data);
 }

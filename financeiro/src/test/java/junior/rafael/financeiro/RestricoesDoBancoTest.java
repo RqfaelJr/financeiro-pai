@@ -56,7 +56,7 @@ class RestricoesDoBancoTest {
         Conta emprestimos = contaService.criar(new ContaRequest("2.1.1.01", "Empréstimos", ClassificacaoDfc.FINANCIAMENTO, null, null));
         contratoService.criar(new ContratoRequest("Consignado", "C-1", emprestimos.getId(), Titularidade.RAFAEL,
                 new BigDecimal("100.00"), new BigDecimal("100.00"), new BigDecimal("10.00"), 10, new BigDecimal("1.50"),
-                null, StatusContrato.ATIVO, LocalDate.of(2027, 1, 1), null, null));
+                null, StatusContrato.ATIVO, LocalDate.of(2027, 1, 1), null, null, false));
 
         assertThatThrownBy(() -> jdbc.update("update contrato_passivo set " + coluna + " = -1"))
                 .isInstanceOf(DataIntegrityViolationException.class);

@@ -3,11 +3,15 @@ package junior.rafael.financeiro.service;
 import junior.rafael.financeiro.domain.conta.Conta;
 import junior.rafael.financeiro.domain.conta.NaturezaConta;
 import junior.rafael.financeiro.domain.conta.TipoConta;
+import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
+import junior.rafael.financeiro.domain.contrato.StatusContrato;
 import junior.rafael.financeiro.domain.lancamento.Natureza;
+import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
 import junior.rafael.financeiro.domain.lancamento.Partida;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.exception.RecursoNaoEncontradoException;
 import junior.rafael.financeiro.repository.ContaRepository;
+import junior.rafael.financeiro.repository.ContratoPassivoRepository;
 import junior.rafael.financeiro.repository.PartidaRepository;
 import junior.rafael.financeiro.response.BalanceteResponse;
 import junior.rafael.financeiro.response.BalanceteResponse.LinhaBalancete;
@@ -21,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -37,9 +43,11 @@ import java.util.Map;
 public class RelatorioService {
 
     private static final LocalDate INICIO_DOS_TEMPOS = LocalDate.of(1900, 1, 1);
+    private static final String CARTOES = "2.1.2.";
 
     private final ContaRepository contaRepository;
     private final PartidaRepository partidaRepository;
+    private final ContratoPassivoRepository contratoRepository;
 
     public BalanceteResponse balancete(LocalDate inicio, LocalDate fim, Titularidade titularidade) {
         Movimentos anterior = movimentos(INICIO_DOS_TEMPOS, inicio.minusDays(1), titularidade);
@@ -85,19 +93,82 @@ public class RelatorioService {
 
         List<Conta> contas = contaRepository.findAllByOrderByCodigo();
         List<LinhaBalanco> ativo = linhasBalanco(contas, ate, "1");
-        List<LinhaBalanco> passivo = new ArrayList<>(linhasBalanco(contas, ate, "2.1"));
-        passivo.addAll(linhasBalanco(contas, ate, "2.2"));
         List<LinhaBalanco> pl = linhasBalanco(contas, ate, "2.3");
 
+        // Circulante x Não Circulante sai do cronograma dos contratos, não da conta (Manual, Seção 5.4 e Nota 6)
+        Map<String, BigDecimal> longoPrazo = longoPrazoPorConta(data, titularidade);
+        List<LinhaBalanco> circulante = new ArrayList<>();
+        List<LinhaBalanco> naoCirculante = new ArrayList<>();
+        for (Conta c : contas) {
+            if (c.getTipo() != TipoConta.ANALITICA || !c.isPassivoExigivel()) {
+                continue;
+            }
+            BigDecimal saldo = ate.daArvore(c.getCodigo()).saldo(NaturezaConta.CREDORA);
+            BigDecimal longo = longoPrazo.getOrDefault(c.getCodigo(), BigDecimal.ZERO).max(BigDecimal.ZERO).min(saldo.max(BigDecimal.ZERO));
+            BigDecimal curto = saldo.subtract(longo);
+            boolean daConta22 = c.getCodigo().startsWith("2.2.");
+            if (curto.signum() != 0) {
+                circulante.add(new LinhaBalanco(c.getCodigo(), c.getTitulo() + (daConta22 ? " — parcela de curto prazo" : ""),
+                        TipoConta.ANALITICA, nivel(c), curto));
+            }
+            if (longo.signum() != 0) {
+                naoCirculante.add(new LinhaBalanco(c.getCodigo(), c.getTitulo() + (daConta22 ? "" : " — parcela de longo prazo"),
+                        TipoConta.ANALITICA, nivel(c), longo));
+            }
+        }
+
         BigDecimal totalAtivo = ate.daArvore("1").saldo(NaturezaConta.DEVEDORA);
-        BigDecimal totalPassivo = ate.daArvore("2.1").saldo(NaturezaConta.CREDORA)
-                .add(ate.daArvore("2.2").saldo(NaturezaConta.CREDORA));
+        BigDecimal totalCirculante = soma(circulante);
+        BigDecimal totalNaoCirculante = soma(naoCirculante);
+        BigDecimal totalPassivo = totalCirculante.add(totalNaoCirculante);
         BigDecimal resultadoAnterior = resultado(anteriores);
         BigDecimal resultadoExercicio = resultado(exercicio);
         BigDecimal totalPl = ate.daArvore("2.3").saldo(NaturezaConta.CREDORA).add(resultadoAnterior).add(resultadoExercicio);
 
-        return new BalancoPatrimonialResponse(data, titularidade, ativo, passivo, pl, resultadoAnterior, resultadoExercicio,
-                totalAtivo, totalPassivo, totalPl, totalPassivo.add(totalPl), totalAtivo.compareTo(totalPassivo.add(totalPl)) == 0);
+        return new BalancoPatrimonialResponse(data, titularidade, ativo, circulante, naoCirculante, pl, resultadoAnterior,
+                resultadoExercicio, totalAtivo, totalCirculante, totalNaoCirculante, totalPassivo, totalPl,
+                totalPassivo.add(totalPl), totalAtivo.compareTo(totalPassivo.add(totalPl)) == 0);
+    }
+
+    /** Parte de longo prazo dos contratos, somada por conta: saldo − parcelas que vencem nos 12 meses seguintes. */
+    private Map<String, BigDecimal> longoPrazoPorConta(LocalDate data, Titularidade titularidade) {
+        List<Titularidade> titulares = titularidades(titularidade);
+        Map<String, BigDecimal> longoPrazo = new HashMap<>();
+        for (ContratoPassivo contrato : contratoRepository.findAll()) {
+            BigDecimal saldo = saldoDoContrato(contrato, data, titulares);
+            BigDecimal longo = saldo.subtract(curtoPrazo(contrato, data, saldo));
+            longoPrazo.merge(contrato.getConta().getCodigo(), longo, BigDecimal::add);
+        }
+        return longoPrazo;
+    }
+
+    private BigDecimal saldoDoContrato(ContratoPassivo contrato, LocalDate data, List<Titularidade> titulares) {
+        boolean aberturaNaVisao = titulares.contains(contrato.getTitularidade()) && !data.isBefore(ContratoService.DATA_CARGA);
+        BigDecimal inicial = aberturaNaVisao ? contrato.getSaldoDevedorInicial() : BigDecimal.ZERO;
+        return inicial.add(partidaRepository.creditosMenosDebitosAte(contrato, Natureza.D, data, titulares));
+    }
+
+    /**
+     * Cartões e dívidas em atraso vencem inteiros no curto prazo. Os demais: min(saldo, parcelas dos próximos
+     * 12 meses × parcela), contando só os meses a partir do início da carência.
+     */
+    private BigDecimal curtoPrazo(ContratoPassivo contrato, LocalDate data, BigDecimal saldo) {
+        if (saldo.signum() <= 0 || contrato.getStatus() == StatusContrato.ATRASADO_ACORDO
+                || contrato.getConta().getCodigo().startsWith(CARTOES)) {
+            return saldo;
+        }
+        BigDecimal parcela = contrato.getValorParcela() == null ? BigDecimal.ZERO : contrato.getValorParcela();
+        long restantes = (contrato.getParcelasAVencer() == null ? 0 : contrato.getParcelasAVencer())
+                + partidaRepository.lancamentosDepoisDe(contrato, OrigemLancamento.PAGAMENTO_PARCELA, data);
+        long meses = 12;
+        if (contrato.getInicioCarencia() != null && contrato.getInicioCarencia().isAfter(data)) {
+            meses = Math.max(0, 12 - ChronoUnit.MONTHS.between(YearMonth.from(data), YearMonth.from(contrato.getInicioCarencia())));
+        }
+        return parcela.multiply(BigDecimal.valueOf(Math.min(restantes, meses))).min(saldo);
+    }
+
+    private static BigDecimal soma(List<LinhaBalanco> linhas) {
+        return linhas.stream().map(LinhaBalanco::valor).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /** VPA (classe 4) − VPD (classe 3). */

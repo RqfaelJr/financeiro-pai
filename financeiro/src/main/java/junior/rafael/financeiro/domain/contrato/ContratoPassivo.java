@@ -76,6 +76,10 @@ public class ContratoPassivo {
 
     private String justificativaNorma1;
 
+    /** Parcela descontada no contracheque (consignado): o pagamento credita 1.1.3.01, não o banco. */
+    @Column(nullable = false)
+    private boolean descontoEmFolha;
+
     public ContratoPassivo(BigDecimal saldoDevedorInicial, Conta conta) {
         this.saldoDevedorInicial = saldoDevedorInicial;
         this.conta = conta;

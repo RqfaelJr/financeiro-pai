@@ -77,6 +77,11 @@ public class ImportacaoService {
         this.transacaoSimulada.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
+    /** Importa um CSV individual (separador ";") pelas mesmas regras do pacote JSON. */
+    public ImportacaoResultado importarCsv(TipoCsv tipo, String conteudo, boolean simular) {
+        return importar(LeitorCsv.pacote(tipo, conteudo), simular);
+    }
+
     public ImportacaoResultado importar(PacoteCargaInicial pacote, boolean simular) {
         if (simular) {
             return transacaoSimulada.execute(status -> {
@@ -107,10 +112,12 @@ public class ImportacaoService {
                 ignorados++;
                 continue;
             }
-            lancamentoService.criar(new LancamentoRequest(l.dataCompetencia(), l.descricao(), titularidade(l.titularidade()),
+            Conta debito = contaPorTexto(l.contaDebito());
+            Conta credito = contaPorTexto(l.contaCredito());
+            lancamentoService.criar(new LancamentoRequest(l.dataCompetencia(), l.descricao(), titular(l, debito, credito),
                     l.categoria(), l.idExterno(), List.of(
-                    new PartidaRequest(contaPorTexto(l.contaDebito()).getId(), Natureza.D, l.valor()),
-                    new PartidaRequest(contaPorTexto(l.contaCredito()).getId(), Natureza.C, l.valor()))),
+                    new PartidaRequest(debito.getId(), Natureza.D, l.valor()),
+                    new PartidaRequest(credito.getId(), Natureza.C, l.valor()))),
                     OrigemLancamento.IMPORTACAO);
             lancamentosCriados++;
         }
@@ -138,8 +145,14 @@ public class ImportacaoService {
         }
     }
 
-    /** O total dos contratos precisa bater com o passivo exigível (2.1 + 2.2) do plano de contas. */
+    /**
+     * O total dos contratos precisa bater com o passivo exigível (2.1 + 2.2) do plano de contas. Só confere quando o
+     * pacote traz plano e inventário juntos; um CSV só de contratos ou só de contas não tem com o que comparar.
+     */
     private static void validarContratosContraPassivo(List<ContaImportada> plano, List<ContratoImportado> inventario) {
+        if (plano.isEmpty() || inventario.isEmpty()) {
+            return;
+        }
         BigDecimal exigivel = plano.stream()
                 .filter(c -> c.codigo().startsWith("2.1.") || c.codigo().startsWith("2.2."))
                 .map(c -> valor(c.saldoInicial()))
@@ -218,7 +231,7 @@ public class ImportacaoService {
             Conta conta = contaPorCodigo(codigoConta);
             contratoService.criar(new ContratoRequest(c.credor(), c.contrato(), conta.getId(), titularidade(c.titularidade()),
                     c.saldoDevedor(), c.saldoDevedor(), c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(),
-                    mes(c.inicioCarencia()), status(c), dataBase, null, null))
+                    mes(c.inicioCarencia()), status(c), dataBase, null, null, normalizar(c.credor()).contains("consignado")))
                     .setIdExterno(c.id());
             criados++;
         }
@@ -266,6 +279,7 @@ public class ImportacaoService {
     private static List<ContaImportada> contasDasClasses1a4(PacoteCargaInicial pacote) {
         return Objects.requireNonNullElse(pacote.planoContas(), List.<ContaImportada>of()).stream()
                 .filter(c -> c.codigo() != null && "1234".indexOf(c.codigo().charAt(0)) >= 0)
+                .filter(c -> c.codigo().split("\\.").length == 4) // sintéticas são geradas pelo sistema
                 .toList();
     }
 
@@ -302,6 +316,15 @@ public class ImportacaoService {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /** Sem titular informado (layout Realizado), vale a titularidade sugerida da conta de receita ou despesa. */
+    private static Titularidade titular(LancamentoImportado l, Conta debito, Conta credito) {
+        if (l.titularidade() != null && !l.titularidade().isBlank()) {
+            return titularidade(l.titularidade());
+        }
+        Conta resultado = debito.classe() == 1 ? credito : debito;
+        return resultado.getTitularidadeSugerida() != null ? resultado.getTitularidadeSugerida() : Titularidade.COMUM;
     }
 
     /** Sem titular no pacote vale COMUM; um titular desconhecido é erro de digitação e bloqueia a carga. */

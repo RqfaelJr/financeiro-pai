@@ -138,6 +138,46 @@ class RelatorioServiceTest {
         assertThat(marisa.totalPatrimonioLiquido()).isEqualByComparingTo("4947.76");
     }
 
+    @Test
+    void passivoSeparaCurtoELongoPrazoPelasParcelasDosProximos12Meses() throws Exception {
+        importar();
+
+        BalancoPatrimonialResponse bp = relatorioService.balancoPatrimonial(JAN_1, null);
+
+        // Renegociação BB começa em mai/2027: só 8 parcelas no curto prazo; atrasados e cartão, 100% curto prazo
+        assertThat(bp.totalPassivoCirculante()).isEqualByComparingTo("143955.72");
+        assertThat(bp.totalPassivoNaoCirculante()).isEqualByComparingTo("190885.46");
+        assertThat(bp.totalPassivo()).isEqualByComparingTo("334841.18");
+        assertThat(valor(bp.passivoCirculante(), "2.1.1.01")).isEqualByComparingTo("59986.64");
+        assertThat(valor(bp.passivoNaoCirculante(), "2.1.1.01")).isEqualByComparingTo("190885.46");
+        assertThat(valor(bp.passivoCirculante(), "2.1.3.01")).isEqualByComparingTo("73335.12");
+        assertThat(bp.equilibrado()).isTrue();
+    }
+
+    @Test
+    void separacaoDoPassivoTambemFechaPorTitular() throws Exception {
+        importar();
+
+        BigDecimal circulante = BigDecimal.ZERO;
+        BigDecimal naoCirculante = BigDecimal.ZERO;
+        for (Titularidade t : Titularidade.values()) {
+            BalancoPatrimonialResponse bp = relatorioService.balancoPatrimonial(JAN_31, t);
+            assertThat(bp.totalPassivoCirculante().add(bp.totalPassivoNaoCirculante())).as(t.name())
+                    .isEqualByComparingTo(bp.totalPassivo());
+            circulante = circulante.add(bp.totalPassivoCirculante());
+            naoCirculante = naoCirculante.add(bp.totalPassivoNaoCirculante());
+        }
+        BalancoPatrimonialResponse consolidado = relatorioService.balancoPatrimonial(JAN_31, null);
+        assertThat(circulante).isEqualByComparingTo(consolidado.totalPassivoCirculante());
+        assertThat(naoCirculante).isEqualByComparingTo(consolidado.totalPassivoNaoCirculante());
+        assertThat(relatorioService.balancoPatrimonial(JAN_1, Titularidade.MARISA).totalPassivoNaoCirculante()).isEqualByComparingTo("0");
+    }
+
+    private static BigDecimal valor(List<BalancoPatrimonialResponse.LinhaBalanco> linhas, String codigo) {
+        return linhas.stream().filter(l -> l.codigo().equals(codigo))
+                .map(BalancoPatrimonialResponse.LinhaBalanco::valor).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
     private void importar() throws Exception {
         try (InputStream in = getClass().getResourceAsStream("/carga/pacote-carga-inicial-2027.json")) {
             importacaoService.importar(objectMapper.readValue(in, PacoteCargaInicial.class), false);

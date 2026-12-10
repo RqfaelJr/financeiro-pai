@@ -22,6 +22,8 @@ public record ContratoRequest(
         LocalDate dataContratacao,
         String justificativaNorma1,
         // Só para contrato posterior à carga: conta que recebe o valor contratado (ex.: 1.1.1.01)
-        Long contaContrapartidaId
+        Long contaContrapartidaId,
+        // Parcela descontada no contracheque: o pagamento credita 1.1.3.01 em vez do banco
+        boolean descontoEmFolha
 ) {
 }

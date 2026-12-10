@@ -51,6 +51,30 @@ class ImportacaoControllerTest {
                 .andExpect(status().isNoContent());
     }
 
+    @Test
+    void importaCsvDePlanoDeContasELancamentos() throws Exception {
+        mvc.perform(post("/api/v1/importacao/plano-contas").contentType("text/csv;charset=UTF-8")
+                        .content(ImportacaoCsvTest.PLANO.getBytes(StandardCharsets.UTF_8)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.simulacao").value(false));
+
+        mvc.perform(post("/api/v1/importacao/lancamentos").contentType("text/csv;charset=UTF-8")
+                        .content(ImportacaoCsvTest.LANCAMENTOS.getBytes(StandardCharsets.UTF_8)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lancamentosCriados").value(1));
+
+        mvc.perform(post("/api/v1/importacao/realizado").contentType("text/csv;charset=UTF-8")
+                        .content("ID_Lancamento;Data;Tipo;Categoria;Valor\nR-1;05/01/2027;Entrada;Salário / Renda Rafael;10,00\n"
+                                .getBytes(StandardCharsets.UTF_8)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lancamentosCriados").value(1));
+
+        mvc.perform(post("/api/v1/importacao/inventario-passivos").contentType("text/csv;charset=UTF-8")
+                        .content("credor;status\nX;ATIVO\n".getBytes(StandardCharsets.UTF_8)))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.codigo").value("CSV_INVALIDO"));
+    }
+
     private String fixture() throws Exception {
         try (InputStream in = getClass().getResourceAsStream("/carga/pacote-carga-inicial-2027.json")) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);

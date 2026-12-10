@@ -3,8 +3,11 @@ package junior.rafael.financeiro.controller;
 import junior.rafael.financeiro.importacao.ImportacaoResultado;
 import junior.rafael.financeiro.importacao.ImportacaoService;
 import junior.rafael.financeiro.importacao.PacoteCargaInicial;
+import junior.rafael.financeiro.importacao.TipoCsv;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("/api/v1/importacao")
@@ -18,5 +21,27 @@ public class ImportacaoController {
     public ImportacaoResultado importarCargaInicial(@RequestBody PacoteCargaInicial pacote,
                                                     @RequestParam(defaultValue = "false") boolean simular) {
         return importacaoService.importar(pacote, simular);
+    }
+
+    /** CSVs individuais (UTF-8, separador ";"), corpo text/csv. */
+    @PostMapping(value = "/plano-contas", consumes = {"text/csv", "text/plain"})
+    public ImportacaoResultado importarPlanoDeContas(@RequestBody byte[] csv, @RequestParam(defaultValue = "false") boolean simular) {
+        return importacaoService.importarCsv(TipoCsv.PLANO_CONTAS, new String(csv, StandardCharsets.UTF_8), simular);
+    }
+
+    @PostMapping(value = "/inventario-passivos", consumes = {"text/csv", "text/plain"})
+    public ImportacaoResultado importarInventario(@RequestBody byte[] csv, @RequestParam(defaultValue = "false") boolean simular) {
+        return importacaoService.importarCsv(TipoCsv.INVENTARIO_PASSIVOS, new String(csv, StandardCharsets.UTF_8), simular);
+    }
+
+    @PostMapping(value = "/lancamentos", consumes = {"text/csv", "text/plain"})
+    public ImportacaoResultado importarLancamentos(@RequestBody byte[] csv, @RequestParam(defaultValue = "false") boolean simular) {
+        return importacaoService.importarCsv(TipoCsv.LANCAMENTOS, new String(csv, StandardCharsets.UTF_8), simular);
+    }
+
+    /** Layout de 10 colunas da aba Realizado; a conta de cada linha sai do de-para Categoria + Tipo. */
+    @PostMapping(value = "/realizado", consumes = {"text/csv", "text/plain"})
+    public ImportacaoResultado importarRealizado(@RequestBody byte[] csv, @RequestParam(defaultValue = "false") boolean simular) {
+        return importacaoService.importarCsv(TipoCsv.REALIZADO, new String(csv, StandardCharsets.UTF_8), simular);
     }
 }

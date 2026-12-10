@@ -205,6 +205,7 @@ function modalContrato(id) {
         <div class="form-group"><label>Taxa / CET (% a.m.)</label><input class="form-control" id="mTaxa" value="${c ? c.taxaMensal ?? "" : ""}" /></div>
         <div class="form-group"><label>Início / carência</label><input class="form-control" id="mCarencia" type="date" value="${c && c.inicioCarencia ? c.inicioCarencia : ""}" /></div>
         <div class="form-group"><label>Status</label><select class="form-control" id="mStatus">${STATUS_CONTRATO.map(s => `<option ${c && c.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+        <div class="form-group"><label><input type="checkbox" id="mFolha" ${c && c.descontoEmFolha ? "checked" : ""} /> Parcela descontada em folha (paga pela 1.1.3.01)</label></div>
         ${c ? "" : `
         <div class="form-group"><label>Data da contratação</label><input class="form-control" id="mData" type="date" value="${hojeISO()}" /></div>
         <div class="form-group"><label>Justificativa (Norma 1 — exigida após 01/01/2027)</label><input class="form-control" id="mJustificativa" /></div>
@@ -224,7 +225,8 @@ async function salvarContrato(id) {
     parcelasAVencer: v("mParcelas") ? Number(v("mParcelas")) : null, taxaMensal: parseNumber(v("mTaxa")),
     inicioCarencia: v("mCarencia") || null, status: v("mStatus"),
     dataContratacao: v("mData") || null, justificativaNorma1: v("mJustificativa") || null,
-    contaContrapartidaId: v("mContrapartida") ? Number(v("mContrapartida")) : null
+    contaContrapartidaId: v("mContrapartida") ? Number(v("mContrapartida")) : null,
+    descontoEmFolha: document.getElementById("mFolha").checked
   };
   const ok = await tentar(() => id ? api(`/contratos/${id}`, { method: "PUT", body }) : api("/contratos", { method: "POST", body }));
   if (ok) { fecharModal(); toast("Contrato salvo."); render(); }
@@ -235,6 +237,7 @@ async function modalPagamento(id) {
   const data = hojeISO();
   const sugestao = await tentar(() => api(`/contratos/${id}/pagamentos/sugestao`, { params: { data } }));
   if (!sugestao) return;
+  contas = await api("/contas"); // a sugestão pode ter criado 1.1.3.01 (folha de pagamento)
   abrirModal({
     titulo: `Pagar parcela — ${c.credor}`,
     corpo: `
@@ -242,7 +245,7 @@ async function modalPagamento(id) {
         Ajuste os valores conforme o extrato do banco.</p>
       <div class="grid-2">
         <div class="form-group"><label>Data</label><input class="form-control" type="date" id="mPagData" value="${data}" /></div>
-        <div class="form-group"><label>Pago com a conta</label><select class="form-control" id="mPagConta">${opcoesConta(contasDeDisponibilidade())}</select></div>
+        <div class="form-group"><label>Pago com a conta</label><select class="form-control" id="mPagConta">${opcoesConta(contasDeDisponibilidade(), sugestao.contaPagamentoId)}</select></div>
         <div class="form-group"><label>Juros (D 3.5.1.01)</label><input class="form-control" id="mPagJuros" value="${sugestao.juros}" /></div>
         <div class="form-group"><label>Amortização do principal (D ${escapeHtml(c.codigoConta)})</label><input class="form-control" id="mPagAmort" value="${sugestao.amortizacao}" /></div>
       </div>`,

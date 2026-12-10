@@ -96,6 +96,27 @@ class ContratoServiceTest {
     }
 
     @Test
+    void parcelaDeConsignadoEmFolhaCreditaAFolhaDePagamentoALiquidar() {
+        ContratoPassivo consignado = contratoService.criar(emFolha(contrato("Consignado BB", emprestimos, "10000.00", "500.00", "1.64", StatusContrato.ATIVO, CARGA, null)));
+
+        Lancamento pagamento = contratoService.pagarParcela(consignado.getId(),
+                new PagamentoParcelaRequest(LocalDate.of(2027, 1, 10), null, null, null));
+
+        assertThat(valor(pagamento, "1.1.3.01", Natureza.C)).isEqualByComparingTo("500.00");
+        assertThat(valor(pagamento, "1.1.1.01", Natureza.C)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void parcelaSemContaInformadaSaiDoBancoDoBrasil() {
+        ContratoPassivo contrato = contratoService.criar(contrato("Crédito Salário BB", emprestimos, "10000.00", "1000.00", "6.81", StatusContrato.ATIVO, CARGA, null));
+
+        Lancamento pagamento = contratoService.pagarParcela(contrato.getId(),
+                new PagamentoParcelaRequest(LocalDate.of(2027, 1, 10), null, null, null));
+
+        assertThat(valor(pagamento, "1.1.1.01", Natureza.C)).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
     void avalancheOrdenaAtivosPorTaxaESeparaAtrasados() {
         contratoService.criar(contrato("Consignado", emprestimos, "5000.00", "300.00", "1.80", StatusContrato.ATIVO, CARGA, null));
         contratoService.criar(contrato("Crédito Salário BB", emprestimos, "8000.00", "700.00", "6.81", StatusContrato.ATIVO, CARGA, null));
@@ -289,24 +310,30 @@ class ContratoServiceTest {
                                             StatusContrato status, LocalDate dataContratacao, String justificativa) {
         return new ContratoRequest(credor, "CTR-" + credor.hashCode(), conta.getId(), Titularidade.RAFAEL,
                 new BigDecimal(saldo), new BigDecimal(saldo), new BigDecimal(parcela), 12, new BigDecimal(taxa),
-                null, status, dataContratacao, justificativa, null);
+                null, status, dataContratacao, justificativa, null, false);
     }
 
     private static ContratoRequest comContrapartida(ContratoRequest r, Conta contrapartida) {
         return new ContratoRequest(r.credor(), r.numeroContrato(), r.contaId(), r.titularidade(), r.valorOriginal(),
                 r.saldoDevedorInicial(), r.valorParcela(), r.parcelasAVencer(), r.taxaMensal(), r.inicioCarencia(), r.status(),
-                r.dataContratacao(), r.justificativaNorma1(), contrapartida.getId());
+                r.dataContratacao(), r.justificativaNorma1(), contrapartida.getId(), r.descontoEmFolha());
+    }
+
+    private static ContratoRequest emFolha(ContratoRequest r) {
+        return new ContratoRequest(r.credor(), r.numeroContrato(), r.contaId(), r.titularidade(), r.valorOriginal(),
+                r.saldoDevedorInicial(), r.valorParcela(), r.parcelasAVencer(), r.taxaMensal(), r.inicioCarencia(), r.status(),
+                r.dataContratacao(), r.justificativaNorma1(), r.contaContrapartidaId(), true);
     }
 
     private static ContratoRequest comTitular(ContratoRequest r, Titularidade titular) {
         return new ContratoRequest(r.credor(), r.numeroContrato(), r.contaId(), titular, r.valorOriginal(),
                 r.saldoDevedorInicial(), r.valorParcela(), r.parcelasAVencer(), r.taxaMensal(), r.inicioCarencia(), r.status(),
-                r.dataContratacao(), r.justificativaNorma1(), r.contaContrapartidaId());
+                r.dataContratacao(), r.justificativaNorma1(), r.contaContrapartidaId(), r.descontoEmFolha());
     }
 
     private static ContratoRequest withCarencia(ContratoRequest r, LocalDate inicio) {
         return new ContratoRequest(r.credor(), r.numeroContrato(), r.contaId(), r.titularidade(), r.valorOriginal(),
                 r.saldoDevedorInicial(), r.valorParcela(), r.parcelasAVencer(), r.taxaMensal(), inicio, r.status(),
-                r.dataContratacao(), r.justificativaNorma1(), r.contaContrapartidaId());
+                r.dataContratacao(), r.justificativaNorma1(), r.contaContrapartidaId(), r.descontoEmFolha());
     }
 }

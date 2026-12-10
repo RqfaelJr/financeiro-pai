@@ -25,7 +25,36 @@
           <div class="form-group"><label>&nbsp;</label><button type="button" class="btn btn-primary" id="btnPrevia">Gerar prévia</button></div>
         </div>
       </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">Importar CSV (UTF-8, separador ";")</h3></div>
+        <p class="page-subtitle">Plano de contas: codigo;titulo;titularidade;classificacaoDfc;regime;saldoInicial.
+          Inventário: id;credor;contrato;titularidade;saldoDevedor;valorParcela;parcelasAVencer;taxaJurosMensal;inicioCarencia;status.
+          Lançamentos: idExterno;dataCompetencia;titularidade;contaDebito;contaCredito;valor;historico.
+          Aba Realizado: ID_Lancamento;Data;Mes_Ref;Semana;Tipo;Categoria;Descricao;Valor;Dentro_do_Plano;Observacoes (conta pelo de-para da categoria). Valores "1.234,56" e datas "dd/mm/aaaa" são aceitos;
+          lançamentos já importados (mesmo idExterno) são ignorados.</p>
+        <div class="filters-row">
+          <div class="form-group"><label>Tipo</label><select class="form-control" id="tipoCsv">
+            <option value="plano-contas">Plano de contas</option>
+            <option value="inventario-passivos">Inventário de passivos</option>
+            <option value="lancamentos" selected>Lançamentos</option>
+            <option value="realizado">Aba Realizado (10 colunas)</option></select></div>
+          <div class="form-group"><label>Arquivo CSV</label><input type="file" accept=".csv,text/csv" class="form-control" id="arquivoCsv" /></div>
+          <div class="form-group"><label>&nbsp;</label><button type="button" class="btn btn-primary" id="btnCsv">Importar CSV</button></div>
+        </div>
+      </div>
       <div id="resultado"></div>`;
+
+    document.getElementById("btnCsv").addEventListener("click", async () => {
+      const arquivo = document.getElementById("arquivoCsv").files[0];
+      if (!arquivo) return toast("Escolha o arquivo CSV.", "erro");
+      const csv = await arquivo.text();
+      const r = await tentar(() => api(`/importacao/${document.getElementById("tipoCsv").value}`, { method: "POST", csv }));
+      if (!r) return;
+      document.getElementById("resultado").innerHTML = `
+        <div class="alert-box alert-success">CSV importado: ${r.contasCriadas} contas, ${r.contratosCriados} contratos e
+          ${r.lancamentosCriados} lançamentos criados (${r.lancamentosIgnorados} ignorados por já existirem).</div>`;
+      toast("CSV importado.");
+    });
 
     document.getElementById("btnPrevia").addEventListener("click", async () => {
       const arquivo = document.getElementById("arquivo").files[0];

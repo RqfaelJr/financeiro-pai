@@ -23,13 +23,14 @@ public record ContratoResponse(
         LocalDate inicioCarencia,
         StatusContrato status,
         LocalDate dataContratacao,
-        String justificativaNorma1
+        String justificativaNorma1,
+        boolean descontoEmFolha
 ) {
 
     public static ContratoResponse of(ContratoPassivo c, BigDecimal saldoAtual) {
         return new ContratoResponse(c.getId(), c.getCredor(), c.getNumeroContrato(), c.getConta().getId(),
                 c.getConta().getCodigo(), c.getTitularidade(), c.getValorOriginal(), c.getSaldoDevedorInicial(),
                 saldoAtual, c.getValorParcela(), c.getParcelasAVencer(), c.getTaxaMensal(), c.getInicioCarencia(),
-                c.getStatus(), c.getDataContratacao(), c.getJustificativaNorma1());
+                c.getStatus(), c.getDataContratacao(), c.getJustificativaNorma1(), c.isDescontoEmFolha());
     }
 }

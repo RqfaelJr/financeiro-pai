@@ -85,7 +85,11 @@ function renderBp(bp, f) {
       </table></div>
       <div class="table-wrap"><table>
         <thead><tr><th colspan="2">PASSIVO</th><th class="num">R$</th></tr></thead>
-        <tbody>${linhasBalanco(bp.passivo)}
+        <tbody>
+          <tr><th colspan="2">2.1 Passivo Circulante (até 12 meses)</th><th class="num">${formatMoney(bp.totalPassivoCirculante)}</th></tr>
+          ${linhasBalanco(bp.passivoCirculante)}
+          <tr><th colspan="2">2.2 Passivo Não Circulante (após 12 meses)</th><th class="num">${formatMoney(bp.totalPassivoNaoCirculante)}</th></tr>
+          ${linhasBalanco(bp.passivoNaoCirculante)}
           <tr><th colspan="2">Total do Passivo</th><th class="num">${formatMoney(bp.totalPassivo)}</th></tr>
           <tr><th colspan="3">PATRIMÔNIO LÍQUIDO</th></tr>
           ${linhasBalanco(bp.patrimonioLiquido)}

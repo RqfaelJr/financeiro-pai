@@ -273,6 +273,14 @@ class ImportacaoServiceTest {
         assertThat(contaService.saldo("2", ABERTURA)).isEqualByComparingTo(contaService.saldo("1", ABERTURA));
     }
 
+    @Test
+    void consignadosDoPacoteSaoMarcadosComoDescontoEmFolha() throws IOException {
+        importacaoService.importar(pacote(), false);
+
+        assertThat(contratoRepository.findAll()).filteredOn(ContratoPassivo::isDescontoEmFolha)
+                .extracting(ContratoPassivo::getIdExterno).containsExactlyInAnyOrder("DIV-04", "DIV-05");
+    }
+
     private PacoteCargaInicial pacote() throws IOException {
         try (InputStream in = getClass().getResourceAsStream("/carga/pacote-carga-inicial-2027.json")) {
             return objectMapper.readValue(in, PacoteCargaInicial.class);
