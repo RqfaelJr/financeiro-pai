@@ -2,8 +2,10 @@ package junior.rafael.financeiro.importacao;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import junior.rafael.financeiro.IntegrationTest;
+import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.repository.ContaRepository;
+import junior.rafael.financeiro.repository.ContratoPassivoRepository;
 import junior.rafael.financeiro.response.BalancoPatrimonialResponse;
 import junior.rafael.financeiro.service.RelatorioService;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,8 @@ class PacoteCargaRealTest {
     @Autowired
     ContaRepository contaRepository;
     @Autowired
+    ContratoPassivoRepository contratoRepository;
+    @Autowired
     ObjectMapper objectMapper;
 
     @Test
@@ -40,6 +44,16 @@ class PacoteCargaRealTest {
         assertThat(resultado.lancamentosCriados()).isZero();
         assertThat(contaRepository.findByCodigo("1.1.3.01")).isPresent();
         assertThat(contaRepository.findByCodigo("4.3.2.01")).isPresent();
+
+        // Inventário da planilha: 12 contratos; consignados BB e empréstimos Fusesc descontados em folha
+        assertThat(contratoRepository.count()).isEqualTo(12);
+        assertThat(contratoRepository.findAll()).filteredOn(ContratoPassivo::isDescontoEmFolha)
+                .extracting(ContratoPassivo::getIdExterno)
+                .containsExactlyInAnyOrder("DIV-03", "DIV-04", "DIV-05", "DIV-07", "DIV-08", "DIV-09");
+        // Crédito Salário: a parcela cobre os juros do mês (7.513,19 × 6,81% = 511,65 < 524,22)
+        ContratoPassivo salario = contratoRepository.findByIdExterno("DIV-01").orElseThrow();
+        assertThat(salario.getSaldoDevedorInicial().multiply(salario.getTaxaMensal()).movePointLeft(2))
+                .isLessThan(salario.getValorParcela());
 
         BalancoPatrimonialResponse bp = relatorioService.balancoPatrimonial(ABERTURA, null);
         assertThat(bp.totalAtivo()).isEqualByComparingTo("392102.93"); // + R$ 1,00 provisório em BB e em VA

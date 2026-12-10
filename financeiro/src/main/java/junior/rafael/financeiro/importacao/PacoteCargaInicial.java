@@ -36,7 +36,10 @@ public record PacoteCargaInicial(
     ) {
     }
 
-    /** codigoConta não vem do protótipo: é preenchido na revisão da prévia. */
+    /**
+     * codigoConta não vem do protótipo: é preenchido na revisão da prévia. formaDebito é a coluna "Forma de Débito"
+     * da planilha (ex.: "Folha de Pagamento", "Conta Corrente").
+     */
     public record ContratoImportado(
             String id,
             String credor,
@@ -48,17 +51,18 @@ public record PacoteCargaInicial(
             BigDecimal taxaJurosMensalPct,
             String inicioCarencia,
             String status,
-            String codigoConta
+            String codigoConta,
+            String formaDebito
     ) {
 
         public ContratoImportado comSaldo(BigDecimal saldo) {
             return new ContratoImportado(id, credor, contrato, titularidade, saldo, valorParcela, parcelasAVencer,
-                    taxaJurosMensalPct, inicioCarencia, status, codigoConta);
+                    taxaJurosMensalPct, inicioCarencia, status, codigoConta, formaDebito);
         }
 
         public ContratoImportado comConta(String conta) {
             return new ContratoImportado(id, credor, contrato, titularidade, saldoDevedor, valorParcela, parcelasAVencer,
-                    taxaJurosMensalPct, inicioCarencia, status, conta);
+                    taxaJurosMensalPct, inicioCarencia, status, conta, formaDebito);
         }
     }
 

@@ -199,7 +199,7 @@ class ImportacaoServiceTest {
 
         List<ContratoImportado> renumerados = pacote().inventarioPassivos().stream()
                 .map(c -> new ContratoImportado(c.id(), c.credor(), c.contrato() + "-X", c.titularidade(), c.saldoDevedor(),
-                        c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(), c.inicioCarencia(), c.status(), c.codigoConta()))
+                        c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(), c.inicioCarencia(), c.status(), c.codigoConta(), c.formaDebito()))
                 .toList();
         ImportacaoResultado segunda = importacaoService.importar(pacote().comContratos(renumerados), false);
 
@@ -213,7 +213,7 @@ class ImportacaoServiceTest {
         List<ContratoImportado> contratos = new ArrayList<>(pacote().inventarioPassivos());
         ContratoImportado c = contratos.get(0);
         contratos.set(0, new ContratoImportado(null, c.credor(), c.contrato(), c.titularidade(), c.saldoDevedor(),
-                c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(), c.inicioCarencia(), c.status(), c.codigoConta()));
+                c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(), c.inicioCarencia(), c.status(), c.codigoConta(), c.formaDebito()));
 
         assertThatThrownBy(() -> importacaoService.importar(pacote().comContratos(contratos), false))
                 .isInstanceOf(RegraContabilException.class)
@@ -225,7 +225,7 @@ class ImportacaoServiceTest {
         List<ContratoImportado> contratos = new ArrayList<>(pacote().inventarioPassivos());
         ContratoImportado c = contratos.get(0);
         contratos.set(0, new ContratoImportado(c.id(), c.credor(), c.contrato(), c.titularidade(), c.saldoDevedor(),
-                c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(), c.inicioCarencia(), null, c.codigoConta()));
+                c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(), c.inicioCarencia(), null, c.codigoConta(), c.formaDebito()));
 
         assertThatThrownBy(() -> importacaoService.importar(pacote().comContratos(contratos), false))
                 .isInstanceOf(RegraContabilException.class)
@@ -279,6 +279,25 @@ class ImportacaoServiceTest {
 
         assertThat(contratoRepository.findAll()).filteredOn(ContratoPassivo::isDescontoEmFolha)
                 .extracting(ContratoPassivo::getIdExterno).containsExactlyInAnyOrder("DIV-04", "DIV-05");
+    }
+
+    @Test
+    void formaDeDebitoDoInventarioDecideODescontoEmFolha() throws IOException {
+        List<ContratoImportado> contratos = new ArrayList<>(pacote().inventarioPassivos());
+        ContratoImportado salario = contratos.get(0);
+        ContratoImportado consignado = contratos.get(4);
+        contratos.set(0, new ContratoImportado(salario.id(), "FUSESC", salario.contrato(), salario.titularidade(),
+                salario.saldoDevedor(), salario.valorParcela(), salario.parcelasAVencer(), salario.taxaJurosMensalPct(),
+                salario.inicioCarencia(), salario.status(), salario.codigoConta(), "Folha de Pagamento"));
+        contratos.set(4, new ContratoImportado(consignado.id(), consignado.credor(), consignado.contrato(),
+                consignado.titularidade(), consignado.saldoDevedor(), consignado.valorParcela(), consignado.parcelasAVencer(),
+                consignado.taxaJurosMensalPct(), consignado.inicioCarencia(), consignado.status(), consignado.codigoConta(),
+                "Conta Corrente"));
+
+        importacaoService.importar(pacote().comContratos(contratos), false);
+
+        assertThat(contratoRepository.findAll()).filteredOn(ContratoPassivo::isDescontoEmFolha)
+                .extracting(ContratoPassivo::getIdExterno).containsExactlyInAnyOrder("DIV-01", "DIV-04");
     }
 
     private PacoteCargaInicial pacote() throws IOException {

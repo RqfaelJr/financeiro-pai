@@ -48,7 +48,7 @@ final class LeitorCsv {
         return linhas.stream().map(l -> new ContratoImportado(l.texto("id"), l.texto("credor"), l.texto("contrato"),
                 l.texto("titularidade"), l.valor("saldoDevedor"), l.valor("valorParcela"), l.inteiro("parcelasAVencer"),
                 l.valor("taxaJurosMensal", "taxaJurosMensalPct"), l.texto("inicioCarencia"), l.texto("status"),
-                l.texto("codigoConta"))).toList();
+                l.texto("codigoConta"), l.texto("formaDebito", "Forma de Débito"))).toList();
     }
 
     private static List<LancamentoImportado> lancamentos(List<Linha> linhas) {

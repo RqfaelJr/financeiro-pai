@@ -231,11 +231,19 @@ public class ImportacaoService {
             Conta conta = contaPorCodigo(codigoConta);
             contratoService.criar(new ContratoRequest(c.credor(), c.contrato(), conta.getId(), titularidade(c.titularidade()),
                     c.saldoDevedor(), c.saldoDevedor(), c.valorParcela(), c.parcelasAVencer(), c.taxaJurosMensalPct(),
-                    mes(c.inicioCarencia()), status(c), dataBase, null, null, normalizar(c.credor()).contains("consignado")))
+                    mes(c.inicioCarencia()), status(c), dataBase, null, null, descontoEmFolha(c)))
                     .setIdExterno(c.id());
             criados++;
         }
         return criados;
+    }
+
+    /** A forma de débito da planilha decide; sem ela (pacote do protótipo), vale o nome do credor. */
+    private static boolean descontoEmFolha(ContratoImportado c) {
+        if (c.formaDebito() != null && !c.formaDebito().isBlank()) {
+            return normalizar(c.formaDebito()).contains("folha");
+        }
+        return normalizar(c.credor()).contains("consignado");
     }
 
     private static StatusContrato status(ContratoImportado c) {
