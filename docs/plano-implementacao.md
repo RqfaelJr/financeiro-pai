@@ -3,6 +3,10 @@
 As decisões de arquitetura que fundamentam este plano estão no documento
 [Sistema Contábil Familiar — Decisões de Arquitetura](https://claude.ai/artifact/4NEuWKi7bMmYWh5iwA2bHC).
 
+Fontes de verdade do negócio:
+- [Manual do Sistema de Controle Pessoal](https://docs.google.com/document/d/1PwKPTsgCqdQiV6ReMyWspV3PgZPPt8I8aHKVqIhKP4I/edit) (Google Docs) — regras, Seção 5.4 e Anexo I.
+- [Painel de Controle — Sistema de Controle Pessoal](https://docs.google.com/spreadsheets/d/1-Sdnxwul2ATJW7cyn6rt4e7nMGQbOcKubOOoiVyPGRM/edit) (Google Sheets) — inventário de dívidas, orçamento 2027, projeção AFO e demonstrativos. Comparativo com o sistema em [comparativo-planilha.md](comparativo-planilha.md).
+
 - **Fase 1** — até 31/12/2026: operação mínima para a carga de 01/01/2027.
 - **Fase 2** — janeiro/2027: acompanhamento operacional, pronto para o 1º Rito Mensal (~31/01/2027).
 - **Fase 3** — fevereiro/2027 em diante: fechamento contábil e auditoria.
