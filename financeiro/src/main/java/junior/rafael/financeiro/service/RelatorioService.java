@@ -10,6 +10,7 @@ import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
 import junior.rafael.financeiro.domain.lancamento.Partida;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.exception.RecursoNaoEncontradoException;
+import junior.rafael.financeiro.exception.RegraContabilException;
 import junior.rafael.financeiro.repository.ContaRepository;
 import junior.rafael.financeiro.repository.ContratoPassivoRepository;
 import junior.rafael.financeiro.repository.PartidaRepository;
@@ -17,6 +18,7 @@ import junior.rafael.financeiro.response.BalanceteResponse;
 import junior.rafael.financeiro.response.BalanceteResponse.LinhaBalancete;
 import junior.rafael.financeiro.response.BalancoPatrimonialResponse;
 import junior.rafael.financeiro.response.BalancoPatrimonialResponse.LinhaBalanco;
+import junior.rafael.financeiro.response.DreResponse;
 import junior.rafael.financeiro.response.RazaoResponse;
 import junior.rafael.financeiro.response.RazaoResponse.LinhaRazao;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +36,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Balancete, Razão e Balanço Patrimonial. Titularidade nula = consolidado; como todo lançamento é
+ * Balancete, Razão, Balanço Patrimonial e DRE. Titularidade nula = consolidado; como todo lançamento é
  * equilibrado, cada visão por titular também fecha.
  */
 @Service
@@ -128,6 +130,99 @@ public class RelatorioService {
         return new BalancoPatrimonialResponse(data, titularidade, ativo, circulante, naoCirculante, pl, resultadoAnterior,
                 resultadoExercicio, totalAtivo, totalCirculante, totalNaoCirculante, totalPassivo, totalPl,
                 totalPassivo.add(totalPl), totalAtivo.compareTo(totalPassivo.add(totalPl)) == 0);
+    }
+
+    public enum Periodicidade { MES, TRIMESTRE, ANO }
+
+    /**
+     * DRE (Manual 5.4, item 5): 1 Receitas (classe 4) e 2 Despesas (classe 3). A referência do grupo segue o código
+     * contábil (4.2 é sempre 1.2) e a da conta, a ordem dela no grupo; linhas sem valor no período nem no ano somem.
+     */
+    public DreResponse dre(Periodicidade periodicidade, int ano, Integer periodo, Titularidade titularidade) {
+        LocalDate inicio;
+        LocalDate fim;
+        switch (periodicidade) {
+            case MES -> {
+                exigirPeriodo(periodo, 12, "mês");
+                inicio = LocalDate.of(ano, periodo, 1);
+                fim = YearMonth.of(ano, periodo).atEndOfMonth();
+            }
+            case TRIMESTRE -> {
+                exigirPeriodo(periodo, 4, "trimestre");
+                inicio = LocalDate.of(ano, (periodo - 1) * 3 + 1, 1);
+                fim = YearMonth.of(ano, periodo * 3).atEndOfMonth();
+            }
+            default -> {
+                inicio = LocalDate.of(ano, 1, 1);
+                fim = LocalDate.of(ano, 12, 31);
+            }
+        }
+        Movimentos doPeriodo = movimentos(inicio, fim, titularidade);
+        Movimentos doAno = movimentos(LocalDate.of(ano, 1, 1), fim, titularidade);
+        List<Conta> contas = contaRepository.findAllByOrderByCodigo();
+
+        List<DreResponse.LinhaDre> linhas = new ArrayList<>();
+        secaoDre(linhas, "1", "4", "RECEITAS (VPA)", contas, doPeriodo, doAno);
+        secaoDre(linhas, "2", "3", "DESPESAS (VPD)", contas, doPeriodo, doAno);
+
+        BigDecimal receitas = doPeriodo.daArvore("4").saldo(NaturezaConta.CREDORA);
+        BigDecimal despesas = doPeriodo.daArvore("3").saldo(NaturezaConta.DEVEDORA);
+        BigDecimal receitasAno = doAno.daArvore("4").saldo(NaturezaConta.CREDORA);
+        BigDecimal despesasAno = doAno.daArvore("3").saldo(NaturezaConta.DEVEDORA);
+        return new DreResponse(periodicidade.name(), ano, periodicidade == Periodicidade.ANO ? null : periodo, inicio, fim,
+                titularidade, linhas, receitas, despesas, receitas.subtract(despesas),
+                receitasAno, despesasAno, receitasAno.subtract(despesasAno));
+    }
+
+    private static void secaoDre(List<DreResponse.LinhaDre> linhas, String referencia, String classe, String titulo,
+                                 List<Conta> contas, Movimentos doPeriodo, Movimentos doAno) {
+        NaturezaConta natureza = NaturezaConta.daClasse(classe);
+        List<DreResponse.LinhaDre> daSecao = new ArrayList<>();
+        for (Conta grupo : contas) {
+            if (nivel(grupo) != 2 || !grupo.getCodigo().startsWith(classe + ".")) {
+                continue;
+            }
+            String refGrupo = referencia + "." + grupo.getCodigo().split("\\.")[1];
+            List<DreResponse.LinhaDre> doGrupo = new ArrayList<>();
+            int ordem = 0;
+            for (Conta conta : contas) {
+                if (conta.getTipo() != TipoConta.ANALITICA || !conta.getCodigo().startsWith(grupo.getCodigo() + ".")) {
+                    continue;
+                }
+                ordem++;
+                DreResponse.LinhaDre linha = linhaDre(refGrupo + "." + ordem, conta.getCodigo(), conta.getTitulo(), 3,
+                        natureza, doPeriodo, doAno);
+                if (linha != null) {
+                    doGrupo.add(linha);
+                }
+            }
+            if (!doGrupo.isEmpty()) {
+                daSecao.add(linhaDre(refGrupo, grupo.getCodigo(), grupo.getTitulo(), 2, natureza, doPeriodo, doAno));
+                daSecao.addAll(doGrupo);
+            }
+        }
+        if (!daSecao.isEmpty()) {
+            linhas.add(new DreResponse.LinhaDre(referencia, classe, titulo, 1,
+                    doPeriodo.daArvore(classe).saldo(natureza), doAno.daArvore(classe).saldo(natureza)));
+            linhas.addAll(daSecao);
+        }
+    }
+
+    /** Nula quando não há valor nem no período nem no ano. */
+    private static DreResponse.LinhaDre linhaDre(String referencia, String codigo, String titulo, int nivel,
+                                                 NaturezaConta natureza, Movimentos doPeriodo, Movimentos doAno) {
+        BigDecimal valor = doPeriodo.daArvore(codigo).saldo(natureza);
+        BigDecimal acumulado = doAno.daArvore(codigo).saldo(natureza);
+        if (valor.signum() == 0 && acumulado.signum() == 0) {
+            return null;
+        }
+        return new DreResponse.LinhaDre(referencia, codigo, titulo, nivel, valor, acumulado);
+    }
+
+    private static void exigirPeriodo(Integer periodo, int maximo, String nome) {
+        if (periodo == null || periodo < 1 || periodo > maximo) {
+            throw new RegraContabilException("PERIODO_INVALIDO", "Informe o " + nome + " entre 1 e " + maximo);
+        }
     }
 
     /** Parte de longo prazo dos contratos, somada por conta: saldo − parcelas que vencem nos 12 meses seguintes. */

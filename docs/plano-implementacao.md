@@ -131,7 +131,7 @@ Implementação:
 - [x] **Norma 1:** contrato após a carga sem justificativa só se for compra no cartão (2.1.2.x) cuja parcela caiba na margem do teto variável do mês; empréstimo novo sempre exige justificativa
 - [x] **Filtros da lista de lançamentos:** período, titularidade, conta (débito ou crédito) e busca textual no histórico. `GET /api/v1/lancamentos?inicio=&fim=&titularidade=&contaId=&lado=D|C&texto=`; conta sintética inclui as filhas; a busca exige todas as palavras, sem diferença de maiúsculas e acentos
 - [ ] **Radar M/M+1/M+2 no painel principal:** saldo do caixa livre 1.1.1.x sem VA; mês M = max(previsto, realizado) por item; M+1 e M+2 = previsto; semáforo verde/amarelo/vermelho pelo acumulado; corte sugerido = |déficit| ÷ 3; botão Receita Ideal; alerta separado com o total ATRASADO_ACORDO; simulador no front, sem gravar
-- [ ] **DRE:** VPD e VPA com numeração hierárquica (1.1, 1.2, 2.1…), filtros de titularidade e periodicidade (mês, trimestre, ano)
+- [x] **DRE:** VPD e VPA com numeração hierárquica (1.1, 1.2, 2.1…), filtros de titularidade e periodicidade (mês, trimestre, ano). `GET /api/v1/relatorios/dre?periodicidade=MES|TRIMESTRE|ANO&ano=&periodo=&titularidade=`; referência do grupo segue o código contábil (4.2 → 1.2, 3.3 → 2.3); colunas período e acumulado no ano; o resultado anual bate com o resultado do exercício do BP
 
 ## Fase 3 — fevereiro/2027 em diante
 
