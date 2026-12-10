@@ -1,4 +1,4 @@
-/* Lançamentos em partidas dobradas: lista por período e modal composto (N débitos × N créditos). */
+/* Lançamentos em partidas dobradas: lista com filtros (período, titular, conta, busca) e modal composto. */
 
 const main = montarLayout("lancamentos", "Lançamentos");
 let contasLancaveis = [];
@@ -19,20 +19,38 @@ main.innerHTML = `
     <div class="filters-row">
       <div class="form-group"><label>De</label><input type="date" class="form-control" id="fInicio" value="${primeiroDiaDoMes(hoje)}" /></div>
       <div class="form-group"><label>Até</label><input type="date" class="form-control" id="fFim" value="${ultimoDiaDoMes(hoje)}" /></div>
-      <div class="form-group"><label>&nbsp;</label><button type="button" class="btn" onclick="renderLista()">Filtrar</button></div>
+      <div class="form-group"><label>Titular</label><select class="form-control" id="fTitular">${opcoesTitular("CONSOLIDADO", true)}</select></div>
+      <div class="form-group"><label>Conta (sintética inclui as filhas)</label><select class="form-control" id="fConta"><option value="">Todas</option></select></div>
+      <div class="form-group"><label>Lado</label><select class="form-control" id="fLado">
+        <option value="">Débito ou crédito</option><option value="D">Só débito</option><option value="C">Só crédito</option></select></div>
+      <div class="form-group"><label>Busca no histórico</label><input class="form-control" id="fTexto" placeholder="Ex.: celesc" /></div>
+      <div class="form-group"><label>&nbsp;</label><button type="button" class="btn btn-primary" onclick="renderLista()">Filtrar</button></div>
+      <div class="form-group"><label>&nbsp;</label><button type="button" class="btn" onclick="limparFiltros()">Limpar</button></div>
     </div>
     <div class="table-wrap"><table>
       <thead><tr><th>Data</th><th>Histórico</th><th>Titular</th><th>Débitos</th><th>Créditos</th><th class="num">Valor</th><th>Origem</th><th></th></tr></thead>
       <tbody id="corpoLista"></tbody>
     </table></div>
+    <p class="page-subtitle" id="resumoLista" style="margin-top:8px"></p>
   </div>`;
+document.getElementById("fTexto").addEventListener("keydown", e => { if (e.key === "Enter") renderLista(); });
 
 async function carregar() {
-  let periodos;
-  [contasLancaveis, lancamentos, periodos] = await Promise.all([
-    api("/contas", { params: { lancaveis: true } }), api("/lancamentos"), api("/periodos")]);
+  let periodos, todasAsContas;
+  [contasLancaveis, todasAsContas, periodos] = await Promise.all([
+    api("/contas", { params: { lancaveis: true } }), api("/contas"), api("/periodos")]);
+  const filtroConta = document.getElementById("fConta");
+  const escolhida = filtroConta.value;
+  filtroConta.innerHTML = `<option value="">Todas</option>` + todasAsContas.map(c =>
+    `<option value="${c.id}" ${String(c.id) === escolhida ? "selected" : ""}>${escapeHtml(c.codigo)} — ${escapeHtml(c.titulo)}</option>`).join("");
   mesesFechados = new Set(periodos.fechados);
   tetosPorData = {};
+  await renderLista();
+}
+
+function limparFiltros() {
+  ["fInicio", "fFim", "fConta", "fLado", "fTexto"].forEach(id => { document.getElementById(id).value = ""; });
+  document.getElementById("fTitular").value = "CONSOLIDADO";
   renderLista();
 }
 
@@ -69,10 +87,17 @@ async function estornar(id) {
   if (ok) { fecharModal(); toast("Lançamento estornado."); carregar(); }
 }
 
-function renderLista() {
-  const inicio = document.getElementById("fInicio").value;
-  const fim = document.getElementById("fFim").value;
-  const filtrados = lancamentos.filter(l => (!inicio || l.data >= inicio) && (!fim || l.data <= fim));
+/** Os filtros vão para a API; a lista guarda só o que voltou. */
+async function renderLista() {
+  const v = id => document.getElementById(id).value;
+  const filtrados = await tentar(() => api("/lancamentos", { params: {
+    inicio: v("fInicio"), fim: v("fFim"), titularidade: v("fTitular"), contaId: v("fConta"), lado: v("fLado"), texto: v("fTexto").trim()
+  } }));
+  if (!filtrados) return;
+  lancamentos = filtrados;
+  const total = filtrados.reduce((s, l) => s + Number(l.valor), 0);
+  document.getElementById("resumoLista").textContent =
+    `${filtrados.length} lançamento${filtrados.length === 1 ? "" : "s"} — ${formatMoney(total)} em débitos`;
   const lado = (l, n) => l.partidas.filter(p => p.natureza === n)
     .map(p => `${escapeHtml(p.codigoConta)} <small>${formatMoney(p.valor)}</small>`).join("<br>");
   document.getElementById("corpoLista").innerHTML = filtrados.map(l => `
@@ -84,7 +109,7 @@ function renderLista() {
       <td class="num">${formatMoney(l.valor)}</td>
       <td><small>${l.origem}</small></td>
       <td class="acoes">${acoes(l)}</td>
-    </tr>`).join("") || `<tr><td colspan="8">Nenhum lançamento no período.</td></tr>`;
+    </tr>`).join("") || `<tr><td colspan="8">Nenhum lançamento com esses filtros.</td></tr>`;
 }
 
 function modalLancamento(id) {

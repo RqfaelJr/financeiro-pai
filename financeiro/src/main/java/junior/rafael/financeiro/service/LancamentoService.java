@@ -1,5 +1,8 @@
 package junior.rafael.financeiro.service;
 
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import junior.rafael.financeiro.domain.conta.Conta;
 import junior.rafael.financeiro.domain.conta.TipoConta;
 import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
@@ -14,15 +17,21 @@ import junior.rafael.financeiro.repository.ContratoPassivoRepository;
 import junior.rafael.financeiro.repository.LancamentoRepository;
 import junior.rafael.financeiro.repository.PeriodoFechadoRepository;
 import junior.rafael.financeiro.request.EstornoRequest;
+import junior.rafael.financeiro.request.FiltroLancamentos;
 import junior.rafael.financeiro.request.LancamentoRequest;
 import junior.rafael.financeiro.request.PartidaRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -36,9 +45,55 @@ public class LancamentoService {
     private final ContratoPassivoRepository contratoRepository;
     private final PeriodoFechadoRepository periodoRepository;
 
+    /** Do mais recente para o mais antigo. Período, titular e conta filtram no banco; o texto, aqui. */
     @Transactional(readOnly = true)
-    public List<Lancamento> listar() {
-        return lancamentoRepository.findAllByOrderByDataDescIdDesc();
+    public List<Lancamento> listar(FiltroLancamentos filtro) {
+        Specification<Lancamento> spec = (raiz, consulta, cb) -> {
+            List<Predicate> condicoes = new ArrayList<>();
+            if (filtro.inicio() != null) {
+                condicoes.add(cb.greaterThanOrEqualTo(raiz.get("data"), filtro.inicio()));
+            }
+            if (filtro.fim() != null) {
+                condicoes.add(cb.lessThanOrEqualTo(raiz.get("data"), filtro.fim()));
+            }
+            if (filtro.titularidade() != null) {
+                condicoes.add(cb.equal(raiz.get("titularidade"), filtro.titularidade()));
+            }
+            if (filtro.contaId() != null) {
+                String codigo = contaRepository.findById(filtro.contaId())
+                        .orElseThrow(() -> new RecursoNaoEncontradoException("Conta " + filtro.contaId() + " não encontrada"))
+                        .getCodigo();
+                Subquery<Long> partidas = consulta.subquery(Long.class);
+                Root<Partida> p = partidas.from(Partida.class);
+                List<Predicate> naConta = new ArrayList<>(List.of(
+                        cb.equal(p.get("lancamento"), raiz),
+                        cb.or(cb.equal(p.get("conta").get("codigo"), codigo), cb.like(p.get("conta").get("codigo"), codigo + ".%"))));
+                if (filtro.lado() != null) {
+                    naConta.add(cb.equal(p.get("natureza"), filtro.lado()));
+                }
+                condicoes.add(cb.exists(partidas.select(p.get("id")).where(naConta.toArray(Predicate[]::new))));
+            }
+            return cb.and(condicoes.toArray(Predicate[]::new));
+        };
+        List<String> palavras = palavras(filtro.texto());
+        return lancamentoRepository.findAll(spec, Sort.by(Sort.Order.desc("data"), Sort.Order.desc("id"))).stream()
+                .filter(l -> {
+                    String alvo = normalizar(Objects.requireNonNullElse(l.getHistorico(), "") + " "
+                            + Objects.requireNonNullElse(l.getCategoria(), ""));
+                    return palavras.stream().allMatch(alvo::contains);
+                })
+                .toList();
+    }
+
+    private static List<String> palavras(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return List.of();
+        }
+        return List.of(normalizar(texto).trim().split("\\s+"));
+    }
+
+    private static String normalizar(String texto) {
+        return Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
 
     @Transactional
