@@ -1,6 +1,10 @@
 # Pacote de carga de 01/01/2027
 
-`pacote-carga-inicial-2027.json` é o pacote que vai ao banco na virada. Ele parte do export do protótipo
+`pacote-carga-inicial-2027.json` é o **modelo** do pacote da virada, com valores fictícios onde o dado real ainda não
+existe. Para a carga real, copie-o para `pacote-carga-inicial-2027-real.json` (ignorado pelo Git), preencha os valores
+reais e importe direto no sistema: o arquivo real nunca vai para o GitHub (repositório público).
+
+O modelo parte do export do protótipo
 (`financeiro/src/test/resources/carga/pacote-carga-inicial-2027.json`, mantido intacto como fixture dos testes)
 com as correções abaixo para alinhá-lo ao Manual (Anexo I):
 
