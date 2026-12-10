@@ -1,5 +1,7 @@
 package junior.rafael.financeiro.controller;
 
+import junior.rafael.financeiro.importacao.ImportacaoOrcamentoResultado;
+import junior.rafael.financeiro.importacao.ImportacaoOrcamentoService;
 import junior.rafael.financeiro.importacao.ImportacaoResultado;
 import junior.rafael.financeiro.importacao.ImportacaoService;
 import junior.rafael.financeiro.importacao.PacoteCargaInicial;
@@ -15,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 public class ImportacaoController {
 
     private final ImportacaoService importacaoService;
+    private final ImportacaoOrcamentoService importacaoOrcamentoService;
 
     /** Com simular=true devolve a prévia (contratos com a conta sugerida) sem gravar nada. */
     @PostMapping("/pacote-carga-inicial")
@@ -37,6 +40,14 @@ public class ImportacaoController {
     @PostMapping(value = "/lancamentos", consumes = {"text/csv", "text/plain"})
     public ImportacaoResultado importarLancamentos(@RequestBody byte[] csv, @RequestParam(defaultValue = "false") boolean simular) {
         return importacaoService.importarCsv(TipoCsv.LANCAMENTOS, new String(csv, StandardCharsets.UTF_8), simular);
+    }
+
+    /** Planilha inteira em .xlsx: lê a aba 6_Orcamento_Fluxo_Anual. */
+    @PostMapping(value = "/orcamento", consumes = {"application/octet-stream",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})
+    public ImportacaoOrcamentoResultado importarOrcamento(@RequestBody byte[] xlsx, @RequestParam int exercicio,
+                                                          @RequestParam(defaultValue = "false") boolean simular) {
+        return importacaoOrcamentoService.importar(exercicio, xlsx, simular);
     }
 
     /** Layout de 10 colunas da aba Realizado; a conta de cada linha sai do de-para Categoria + Tipo. */

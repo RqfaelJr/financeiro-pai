@@ -40,12 +40,15 @@ public class ContratoService {
     static final String CONTA_DESCONTOS = "4.3.2.01";
     static final String CONTA_BANCO = "1.1.1.01";
     static final String CONTA_FOLHA = "1.1.3.01";
+    /** Cartões de crédito: contrato novo aqui é compra parcelada (Norma 1). */
+    static final String CARTOES = "2.1.2.";
 
     private final ContratoPassivoRepository contratoRepository;
     private final PartidaRepository partidaRepository;
     private final ContaService contaService;
     private final LancamentoService lancamentoService;
     private final AberturaService aberturaService;
+    private final OrcamentoService orcamentoService;
 
     @Transactional(readOnly = true)
     public List<ContratoResponse> listar() {
@@ -63,9 +66,9 @@ public class ContratoService {
             throw new RegraContabilException("CAMPO_OBRIGATORIO", "Informe a data da contratação");
         }
         boolean posteriorACarga = dataContratacao.isAfter(DATA_CARGA);
+        Conta conta = contaDePassivo(request.contaId());
         if (posteriorACarga && isBlank(request.justificativaNorma1())) {
-            throw new RegraContabilException("NORMA_1_SEM_ORCAMENTO",
-                    "Norma 1: novo parcelamento fora do orçamento aprovado exige justificativa");
+            exigirRespaldoNorma1(conta, request.valorParcela(), dataContratacao);
         }
         if (posteriorACarga && request.contaContrapartidaId() == null) {
             throw new RegraContabilException("CONTRAPARTIDA_OBRIGATORIA",
@@ -75,7 +78,6 @@ public class ContratoService {
                 || (posteriorACarga && request.saldoDevedorInicial().signum() == 0)) {
             throw new RegraContabilException("VALOR_INVALIDO", "Informe o saldo devedor do contrato");
         }
-        Conta conta = contaDePassivo(request.contaId());
         ContratoPassivo contrato = new ContratoPassivo(posteriorACarga ? BigDecimal.ZERO : request.saldoDevedorInicial(), conta);
         contrato.setDataContratacao(dataContratacao);
         contrato.setJustificativaNorma1(request.justificativaNorma1());
@@ -231,6 +233,23 @@ public class ContratoService {
         contrato.setInicioCarencia(request.inicioCarencia());
         contrato.setStatus(request.status());
         contrato.setDescontoEmFolha(request.descontoEmFolha());
+    }
+
+    /**
+     * Norma 1: empréstimo novo é proibido e compra parcelada só cabe se a parcela couber no teto mensal já aprovado
+     * (margem do teto de gastos variáveis no mês da compra). Fora disso, só com justificativa registrada.
+     */
+    private void exigirRespaldoNorma1(Conta conta, BigDecimal parcela, LocalDate data) {
+        if (!conta.getCodigo().startsWith(CARTOES)) {
+            throw new RegraContabilException("NORMA_1_SEM_ORCAMENTO",
+                    "Norma 1: novo empréstimo é proibido; registre a justificativa para incluí-lo");
+        }
+        BigDecimal margem = orcamentoService.tetoVariavel(data).mes().disponivel();
+        if (parcela == null || parcela.compareTo(margem) > 0) {
+            throw new RegraContabilException("NORMA_1_SEM_ORCAMENTO", String.format(java.util.Locale.forLanguageTag("pt-BR"),
+                    "Norma 1: a parcela (R$ %,.2f) não cabe na margem do teto variável de %02d/%d (R$ %,.2f); registre a justificativa",
+                    parcela == null ? BigDecimal.ZERO : parcela, data.getMonthValue(), data.getYear(), margem));
+        }
     }
 
     private Conta contaDePassivo(Long contaId) {

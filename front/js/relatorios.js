@@ -1,4 +1,4 @@
-/* Balancete, Razão e Balanço Patrimonial com filtro de titularidade e período. */
+/* Balanço Patrimonial, Balancete, Razão e DRE com filtro de titularidade e período; fechamento mensal. */
 
 const main = montarLayout("relatorios", "Relatórios");
 let relatorio = "bp";
@@ -15,12 +15,18 @@ main.innerHTML = `
     <button type="button" class="tab-btn active" data-rel="bp">Balanço Patrimonial</button>
     <button type="button" class="tab-btn" data-rel="balancete">Balancete</button>
     <button type="button" class="tab-btn" data-rel="razao">Razão</button>
+    <button type="button" class="tab-btn" data-rel="dre">DRE</button>
+    <button type="button" class="tab-btn" data-rel="fechamento">Fechamento mensal</button>
   </div>
-  <div class="card no-print">
+  <div class="card no-print" id="cardFiltros">
     <div class="filters-row">
       <div class="form-group"><label>Titularidade</label><select class="form-control" id="fTitular">${opcoesTitular("CONSOLIDADO", true)}</select></div>
       <div class="form-group" id="grupoInicio"><label>De</label><input type="date" class="form-control" id="fInicio" value="2027-01-01" /></div>
-      <div class="form-group"><label id="rotuloFim">Até</label><input type="date" class="form-control" id="fFim" value="${hoje}" /></div>
+      <div class="form-group" id="grupoFim"><label id="rotuloFim">Até</label><input type="date" class="form-control" id="fFim" value="${hoje}" /></div>
+      <div class="form-group grupo-dre"><label>Periodicidade</label><select class="form-control" id="fPeriodicidade" onchange="ajustarPeriodoDre()">
+        <option value="MES">Mês</option><option value="TRIMESTRE">Trimestre</option><option value="ANO">Ano</option></select></div>
+      <div class="form-group grupo-dre"><label>Ano</label><input type="number" class="form-control" id="fAno" value="${Math.max(2027, Number(hoje.slice(0, 4)))}" min="2027" /></div>
+      <div class="form-group grupo-dre" id="grupoPeriodo"><label>Período</label><select class="form-control" id="fPeriodo"></select></div>
       <div class="form-group" id="grupoConta"><label>Conta</label><select class="form-control" id="fConta"></select></div>
       <div class="form-group"><label>&nbsp;</label><button type="button" class="btn btn-primary" onclick="emitir()">Emitir</button></div>
     </div>
@@ -35,7 +41,12 @@ main.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () =>
 }));
 
 function ajustarFiltros() {
-  document.getElementById("grupoInicio").style.display = relatorio === "bp" ? "none" : "";
+  document.getElementById("cardFiltros").style.display = relatorio === "fechamento" ? "none" : "";
+  const dre = relatorio === "dre";
+  document.getElementById("grupoInicio").style.display = relatorio === "bp" || dre ? "none" : "";
+  document.getElementById("grupoFim").style.display = dre ? "none" : "";
+  document.querySelectorAll(".grupo-dre").forEach(g => { g.style.display = dre ? "" : "none"; });
+  if (dre) document.getElementById("grupoPeriodo").style.display = document.getElementById("fPeriodicidade").value === "ANO" ? "none" : "";
   document.getElementById("grupoConta").style.display = relatorio === "razao" ? "" : "none";
   document.getElementById("rotuloFim").textContent = relatorio === "bp" ? "Posição em" : "Até";
 }
@@ -55,7 +66,11 @@ function selo(ok, textoOk, textoErro) {
 async function emitir() {
   const f = filtros();
   const saida = document.getElementById("saida");
-  if (relatorio === "bp") {
+  if (relatorio === "fechamento") {
+    await renderFechamento(saida);
+  } else if (relatorio === "dre") {
+    await renderDre(saida);
+  } else if (relatorio === "bp") {
     const bp = await tentar(() => api("/relatorios/bp", { params: { data: f.fim, titularidade: f.titularidade } }));
     if (bp) saida.innerHTML = renderBp(bp, f);
   } else if (relatorio === "balancete") {
@@ -140,6 +155,7 @@ async function iniciar() {
   contas = await api("/contas");
   document.getElementById("fConta").innerHTML = contas
     .map(c => `<option value="${escapeHtml(c.codigo)}">${escapeHtml(c.codigo)} — ${escapeHtml(c.titulo)}</option>`).join("");
+  ajustarPeriodoDre();
   ajustarFiltros();
   await emitir();
 }

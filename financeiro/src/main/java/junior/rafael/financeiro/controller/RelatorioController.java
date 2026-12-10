@@ -4,6 +4,7 @@ import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.exception.RegraContabilException;
 import junior.rafael.financeiro.response.BalanceteResponse;
 import junior.rafael.financeiro.response.BalancoPatrimonialResponse;
+import junior.rafael.financeiro.response.DreResponse;
 import junior.rafael.financeiro.response.RazaoResponse;
 import junior.rafael.financeiro.service.RelatorioService;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,14 @@ public class RelatorioController {
     public BalancoPatrimonialResponse balancoPatrimonial(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
                                                          @RequestParam(required = false) String titularidade) {
         return relatorioService.balancoPatrimonial(data, titularidade(titularidade));
+    }
+
+    /** periodicidade MES (periodo 1–12), TRIMESTRE (1–4) ou ANO (sem periodo). */
+    @GetMapping("/dre")
+    public DreResponse dre(@RequestParam RelatorioService.Periodicidade periodicidade, @RequestParam int ano,
+                           @RequestParam(required = false) Integer periodo,
+                           @RequestParam(required = false) String titularidade) {
+        return relatorioService.dre(periodicidade, ano, periodo, titularidade(titularidade));
     }
 
     private static Titularidade titularidade(String valor) {

@@ -46,6 +46,10 @@ public class Lancamento {
     @JoinColumn(name = "estorno_de_id")
     private Lancamento estornoDe;
 
+    /** O estorno deste lançamento, se houver (no máximo um). */
+    @OneToMany(mappedBy = "estornoDe")
+    private List<Lancamento> estornos = new ArrayList<>();
+
     @OneToMany(mappedBy = "lancamento", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id")
     private List<Partida> partidas = new ArrayList<>();

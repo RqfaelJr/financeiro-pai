@@ -18,6 +18,10 @@ com as correções abaixo para alinhá-lo ao Manual (Anexo I):
   Renegociação BB R$ 60.861,13 a 1,48% em 80 parcelas). `formaDebito` marca o desconto em folha. O Nubank (saldo zero)
   fica sem contrato até haver fatura.
 
+- **Contas de gasto variável (Norma 3, "Separação de Contas"):** 3.2.1.02 Transporte, 3.3.2.03 Alimentação, 3.4.1.03 Lazer e
+  3.4.2.03 Farmácia, com `"gastoVariavel": true`. Só o que é lançado nelas consome o teto do mês. Na planilha, as linhas da
+  seção 4 (Gastos Variáveis) da aba 6_Orcamento_Fluxo_Anual devem usar esses códigos na coluna A.
+
 O teste `PacoteCargaRealTest` importa este arquivo e confere que o BP de abertura fecha em todas as visões.
 
 ## Valores fictícios a substituir antes da carga

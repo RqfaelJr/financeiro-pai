@@ -171,7 +171,7 @@ public class ImportacaoService {
         for (ContaImportada c : plano) {
             if (contaRepository.findByCodigo(c.codigo()).isEmpty()) {
                 contaService.criar(new ContaRequest(c.codigo(), c.titulo(), dfc(c.classificacaoDfc()), regime(c.regime()),
-                        titularidade(c.titularidade())));
+                        titularidade(c.titularidade()), c.gastoVariavel()));
                 criadas++;
             }
         }

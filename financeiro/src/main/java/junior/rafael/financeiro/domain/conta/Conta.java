@@ -54,6 +54,10 @@ public class Conta {
     @Column(nullable = false)
     private StatusConta status;
 
+    /** Despesa variável (Norma 3, "Separação de Contas"): o que é lançado aqui consome o teto do mês. */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean gastoVariavel;
+
     public int classe() {
         return Character.getNumericValue(codigo.charAt(0));
     }

@@ -17,12 +17,15 @@ public record LancamentoResponse(
         String idExterno,
         OrigemLancamento origem,
         BigDecimal valor,
-        List<PartidaResponse> partidas
+        List<PartidaResponse> partidas,
+        Long estornoDeId,
+        boolean estornado
 ) {
 
     public static LancamentoResponse fromEntity(Lancamento l) {
         return new LancamentoResponse(l.getId(), l.getData(), l.getHistorico(), l.getTitularidade(), l.getCategoria(),
                 l.getIdExterno(), l.getOrigem(), l.totalDebitos(),
-                l.getPartidas().stream().map(PartidaResponse::fromEntity).toList());
+                l.getPartidas().stream().map(PartidaResponse::fromEntity).toList(),
+                l.getEstornoDe() == null ? null : l.getEstornoDe().getId(), !l.getEstornos().isEmpty());
     }
 }

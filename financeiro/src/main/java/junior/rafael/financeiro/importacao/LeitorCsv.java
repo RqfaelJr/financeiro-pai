@@ -40,7 +40,16 @@ final class LeitorCsv {
     private static List<ContaImportada> contas(List<Linha> linhas) {
         exigir(linhas, "codigo", "titulo");
         return linhas.stream().map(l -> new ContaImportada(l.texto("codigo"), l.texto("titulo"), l.texto("titularidade"),
-                l.texto("classificacaoDfc"), l.texto("regime"), l.valor("saldoInicial"))).toList();
+                l.texto("classificacaoDfc"), l.texto("regime"), l.valor("saldoInicial"),
+                sim(l.texto("gastoVariavel")))).toList();
+    }
+
+    /** "sim", "s", "true", "x" ou "1" = verdadeiro; vazio = não informado. */
+    private static Boolean sim(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        return List.of("sim", "s", "true", "x", "1").contains(texto.trim().toLowerCase(Locale.ROOT));
     }
 
     private static List<ContratoImportado> contratos(List<Linha> linhas) {

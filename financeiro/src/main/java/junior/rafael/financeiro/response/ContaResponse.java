@@ -18,13 +18,14 @@ public record ContaResponse(
         ClassificacaoDfc classificacaoDfc,
         Regime regime,
         Titularidade titularidadeSugerida,
-        StatusConta status
+        StatusConta status,
+        boolean gastoVariavel
 ) {
 
     public static ContaResponse fromEntity(Conta c) {
         return new ContaResponse(c.getId(), c.getCodigo(), c.getTitulo(),
                 c.getPai() == null ? null : c.getPai().getCodigo(),
                 c.getNatureza(), c.getTipo(), c.getClassificacaoDfc(), c.getRegime(),
-                c.getTitularidadeSugerida(), c.getStatus());
+                c.getTitularidadeSugerida(), c.getStatus(), c.isGastoVariavel());
     }
 }

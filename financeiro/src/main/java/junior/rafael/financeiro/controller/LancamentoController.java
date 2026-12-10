@@ -1,14 +1,20 @@
 package junior.rafael.financeiro.controller;
 
+import junior.rafael.financeiro.domain.lancamento.Natureza;
+import junior.rafael.financeiro.domain.lancamento.Titularidade;
+import junior.rafael.financeiro.request.EstornoRequest;
+import junior.rafael.financeiro.request.FiltroLancamentos;
 import junior.rafael.financeiro.request.LancamentoRequest;
 import junior.rafael.financeiro.response.LancamentoResponse;
 import junior.rafael.financeiro.service.LancamentoService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -20,8 +26,18 @@ public class LancamentoController {
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<LancamentoResponse> listar() {
-        return lancamentoService.listar().stream().map(LancamentoResponse::fromEntity).toList();
+    public List<LancamentoResponse> listar(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
+            @RequestParam(required = false) String titularidade,
+            @RequestParam(required = false) Long contaId,
+            @RequestParam(required = false) Natureza lado,
+            @RequestParam(required = false) String texto) {
+        // Titular vazio ou CONSOLIDADO = todos
+        Titularidade titular = titularidade == null || titularidade.isBlank() || "CONSOLIDADO".equals(titularidade)
+                ? null : Titularidade.valueOf(titularidade);
+        return lancamentoService.listar(new FiltroLancamentos(inicio, fim, titular, contaId, lado, texto)).stream()
+                .map(LancamentoResponse::fromEntity).toList();
     }
 
     @PostMapping
@@ -35,6 +51,13 @@ public class LancamentoController {
     @Transactional
     public LancamentoResponse editar(@PathVariable Long id, @RequestBody LancamentoRequest request) {
         return LancamentoResponse.fromEntity(lancamentoService.editar(id, request));
+    }
+
+    @PostMapping("/{id}/estorno")
+    @Transactional
+    public ResponseEntity<LancamentoResponse> estornar(@PathVariable Long id, @RequestBody EstornoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(LancamentoResponse.fromEntity(lancamentoService.estornar(id, request)));
     }
 
     @DeleteMapping("/{id}")

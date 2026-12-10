@@ -56,6 +56,7 @@ public class ContaService {
         conta.setClassificacaoDfc(request.classificacaoDfc() == null ? ClassificacaoDfc.NAO_SE_APLICA : request.classificacaoDfc());
         conta.setRegime(request.regime());
         conta.setTitularidadeSugerida(request.titularidadeSugerida());
+        conta.setGastoVariavel(gastoVariavel(codigo, request.gastoVariavel()));
         return contaRepository.save(conta);
     }
 
@@ -75,7 +76,20 @@ public class ContaService {
         }
         conta.setRegime(request.regime());
         conta.setTitularidadeSugerida(request.titularidadeSugerida());
+        if (request.gastoVariavel() != null) {
+            conta.setGastoVariavel(gastoVariavel(conta.getCodigo(), request.gastoVariavel()));
+        }
         return conta;
+    }
+
+    /** Só despesa (classe 3) pode ser gasto variável da Norma 3. */
+    private static boolean gastoVariavel(String codigo, Boolean pedido) {
+        boolean variavel = Boolean.TRUE.equals(pedido);
+        if (variavel && !codigo.startsWith("3.")) {
+            throw new RegraContabilException("GASTO_VARIAVEL_INVALIDO",
+                    "Só despesas (classe 3) consomem o teto de gastos variáveis, não " + codigo);
+        }
+        return variavel;
     }
 
     @Transactional
