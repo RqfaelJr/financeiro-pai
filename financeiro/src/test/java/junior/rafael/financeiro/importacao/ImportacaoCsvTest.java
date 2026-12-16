@@ -28,7 +28,7 @@ class ImportacaoCsvTest {
             1.1.1.01;Banco do Brasil — Conta Corrente;DEVEDORA;ANALITICA;COMUM;Caixa/Equiv.;CAIXA;1,00;ATIVA
             1.2.2.01;Previdência Privada (Saldo Acumulado);DEVEDORA;ANALITICA;RAFAEL;Investimento;COMPETENCIA;377.720,93;ATIVA
             2.1.1.01;Empréstimos e Consignados Vigentes Curto Prazo;CREDORA;ANALITICA;RAFAEL;Financiamento;COMPETENCIA;7.513,19;ATIVA
-            3.1.1.01;"Pensões Fixas; Obrigatórias";DEVEDORA;ANALITICA;RAFAEL;Operacional;COMPETENCIA;;ATIVA
+            3.2.1.01;"Pensões Fixas; Obrigatórias";DEVEDORA;ANALITICA;RAFAEL;Operacional;COMPETENCIA;;ATIVA
             4.1.1.01;Salários ou Rendas;CREDORA;ANALITICA;RAFAEL;Operacional;COMPETENCIA;;ATIVA
             5.1.1.01;Previsão Inicial da Receita;CREDORA;ANALITICA;COMUM;Não se aplica;ORCAMENTARIO;;ATIVA
             """;
@@ -58,7 +58,7 @@ class ImportacaoCsvTest {
     void planoDeContasCriaContasSinteticasEAberturaDoAtivo() {
         ImportacaoResultado resultado = importacaoService.importarCsv(TipoCsv.PLANO_CONTAS, PLANO, false);
 
-        assertThat(contaRepository.findByCodigo("3.1.1.01").orElseThrow().getTitulo()).isEqualTo("Pensões Fixas; Obrigatórias");
+        assertThat(contaRepository.findByCodigo("3.2.1.01").orElseThrow().getTitulo()).isEqualTo("Pensões Fixas; Obrigatórias");
         assertThat(contaRepository.findByCodigo("5.1.1.01")).isEmpty();
         assertThat(contaRepository.findByCodigo("1.2")).isPresent();
         assertThat(resultado.contasCriadas()).isGreaterThanOrEqualTo(5);
@@ -97,8 +97,8 @@ class ImportacaoCsvTest {
             codigo;titulo;titularidade
             1.1.1.01;Banco do Brasil — Conta Corrente;COMUM
             1.1.2.01;Cartão Vale Alimentação;COMUM
-            3.3.2.02;Supermercado e Alimentação — VA;COMUM
-            3.4.1.02;Despesas Pessoais — Marisa;MARISA
+            3.2.2.01;Supermercado e Alimentação — VA;COMUM
+            3.6.1.02;Despesas Pessoais — Marisa;MARISA
             4.1.1.02;Salários ou Rendas;MARISA
             """;
 
@@ -121,10 +121,10 @@ class ImportacaoCsvTest {
         assertThat(partidas(salario)).containsExactlyInAnyOrder("1.1.1.01:D:2600.00", "4.1.1.02:C:2600.00");
         Lancamento mercado = lancamentoRepository.findByIdExterno("R-0002").orElseThrow();
         assertThat(mercado.getTitularidade()).isEqualTo(Titularidade.COMUM);
-        assertThat(partidas(mercado)).containsExactlyInAnyOrder("3.3.2.02:D:350.00", "1.1.2.01:C:350.00");
+        assertThat(partidas(mercado)).containsExactlyInAnyOrder("3.2.2.01:D:350.00", "1.1.2.01:C:350.00");
         assertThat(mercado.getHistorico()).isEqualTo("Compra do mês — Angeloni");
         assertThat(partidas(lancamentoRepository.findByIdExterno("R-0003").orElseThrow()))
-                .containsExactlyInAnyOrder("3.4.1.02:D:120.00", "1.1.1.01:C:120.00");
+                .containsExactlyInAnyOrder("3.6.1.02:D:120.00", "1.1.1.01:C:120.00");
         assertThat(importacaoService.importarCsv(TipoCsv.REALIZADO, REALIZADO, false).lancamentosIgnorados()).isEqualTo(3);
     }
 

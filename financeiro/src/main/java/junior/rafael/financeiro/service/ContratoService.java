@@ -36,7 +36,7 @@ public class ContratoService {
     /** Data-base da carga inicial: contratos posteriores são "novos parcelamentos" para a Norma 1. */
     public static final LocalDate DATA_CARGA = LocalDate.of(2027, 1, 1);
 
-    static final String CONTA_JUROS = "3.5.1.01";
+    static final String CONTA_JUROS = "3.6.2.01";
     static final String CONTA_DESCONTOS = "4.3.2.01";
     static final String CONTA_BANCO = "1.1.1.01";
     static final String CONTA_FOLHA = "1.1.3.01";

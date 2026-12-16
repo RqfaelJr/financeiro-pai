@@ -18,8 +18,11 @@ variáveis) e do Radar M/M+1/M+2. Os valores reais só existem na planilha; o pa
 
 - **Arquivo importado: o .xlsx da planilha inteira** (Arquivo → Fazer download → Microsoft Excel), lido com Apache POI.
   O CSV do Google Sheets sai com vírgula e só da aba aberta; o .xlsx é um clique e o importador acha a aba sozinho.
-- **Layout da aba 6:** coluna A = código da conta analítica (C.G.S.CC), B = rubrica, C = descrição, D:O = jan–dez.
-  Linhas cuja coluna A não é um código analítico (subtotais, "—") são ignoradas. As seções vêm do título na coluna B:
+- **Layout da aba 6 (Manual 5.4, item 6.a.ii, desde 15/12/2026):** A = código da conta analítica (C.G.S.CC), B = nome da
+  conta, C = subitem ("—" quando não há), D = nota explicativa, E = titularidade, F:Q = jan–dez. A rubrica do item é o
+  subitem ou, sem ele, o nome da conta; a descrição é a nota; a titularidade da coluna E prevalece sobre a da conta.
+  Cabeçalho fora desse layout é recusado. Linhas cuja coluna A não é um código analítico (subtotais 4.1, 3.6, 1.2, "—")
+  são ignoradas. As seções vêm do título na coluna B:
   1 Receitas, 2 Despesas fixas, 3 Parcelas de dívidas, 4 Gastos variáveis; a seção 5 em diante encerra a leitura.
 - **Várias rubricas por conta**: chave do item = (exercício, conta, rubrica).
 - **Grupo orçamentário** (pela seção e pela conta): 4.1 → RECEITA_ORDINARIA, 4.2 → RENDA_EXTRA, 4.3 → RECEITA_FINANCEIRA,

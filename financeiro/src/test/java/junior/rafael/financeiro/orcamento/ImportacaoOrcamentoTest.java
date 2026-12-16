@@ -46,9 +46,9 @@ class ImportacaoOrcamentoTest {
     void plano() {
         conta("4.1.1.01", "Salários — Rafael", Titularidade.RAFAEL);
         conta("4.2.1.01", "Rendas Extras", null);
-        conta("3.1.2.02", "Telecomunicações", Titularidade.COMUM);
-        conta("3.4.1.01", "Despesas Pessoais — Rafael", Titularidade.RAFAEL);
-        contaService.criar(new ContaRequest("3.4.1.03", "Lazer & Diversos", ClassificacaoDfc.OPERACIONAL, null, null, true));
+        conta("3.1.3.01", "Telecomunicações", Titularidade.COMUM);
+        conta("3.6.1.01", "Despesas Pessoais — Rafael", Titularidade.RAFAEL);
+        contaService.criar(new ContaRequest("3.6.1.03", "Lazer & Diversos", ClassificacaoDfc.OPERACIONAL, null, null, true));
         conta("1.2.2.01", "Previdência Privada", Titularidade.RAFAEL);
         emprestimos = conta("2.1.1.01", "Empréstimos", Titularidade.RAFAEL);
     }
@@ -61,22 +61,24 @@ class ImportacaoOrcamentoTest {
         extras[3] = 1100;
         return new PlanilhaOrcamento()
                 .secao("4.0.0.00", "1. RECEITAS LÍQUIDAS (CLASSE 4 — VPA)")
-                .subtotal("Remuneração Ordinária", todos(5000))
+                .subtotal("4.1", "Remuneração Ordinária", todos(5000))
                 .item("4.1.1.01", "Salários ou Rendas — Rafael", todos(5000))
-                .subtotal("Rendas Extras e Sazonais", extras)
+                .subtotal("4.2", "Rendas Extras e Sazonais", extras)
                 .item("4.2.1.01", "13º Salário", decimo)
                 .item("4.2.1.01", "Venda de benefício", todos(100))
                 .total("TOTAL RECEITAS LÍQUIDAS (A)", sem(todos(5100), 3, 6100))
                 .secao("3.0.0.00", "2. DESPESAS FIXAS OBRIGATÓRIAS (CLASSE 3 — VPD)")
-                .item("3.1.2.02", "Internet", todos(120))
-                .item("3.1.2.02", "Recarga celular", todos(50))
+                .subtotal("3.1", "Habitação, Utilidades e Comunicações", todos(170))
+                .item("3.1.3.01", "Internet", todos(120))
+                .item("3.1.3.01", "Recarga celular", todos(50))
+                .subtotal("1.2", "Previdência Privada e Investimentos Patrimoniais", todos(300))
                 .item("1.2.2.01", "Previdência — Aporte", todos(300))
                 .total("TOTAL DESPESAS FIXAS (B)", todos(470))
                 .secao("2.0.0.00", "3. PARCELAS MÍNIMAS DE DÍVIDAS (NORMA 1: MÉTODO AVALANCHE)")
                 .item("2.1.1.01", "Empréstimo X", todos(200))
                 .total("TOTAL PARCELAS MÍNIMAS DÍVIDAS (C)", todos(200))
                 .secao("3.0.0.00", "4. GASTOS VARIÁVEIS (TETO RÍGIDO - NORMA 3: MÁX. R$ 1.600/MÊS)")
-                .item("3.4.1.03", "Gastos Variáveis — Lazer", todos(400))
+                .item("3.6.1.03", "Gastos Variáveis — Lazer", todos(400))
                 .total("TOTAL GASTOS VARIÁVEIS (TETO) (D)", todos(400))
                 .total("TOTAL SAÍDAS OPERACIONAIS (E = B + C + D)", todos(1070))
                 .secao("—", "5. DEMONSTRATIVO DE RESULTADO ORÇAMENTÁRIO (REGIME DE COMPETÊNCIA)")
@@ -138,7 +140,7 @@ class ImportacaoOrcamentoTest {
 
         PlanilhaOrcamento mudada = new PlanilhaOrcamento()
                 .secao("3.0.0.00", "2. DESPESAS FIXAS OBRIGATÓRIAS (CLASSE 3 — VPD)")
-                .item("3.1.2.02", "Internet", sem(todos(120), 11, 150))
+                .item("3.1.3.01", "Internet", sem(todos(120), 11, 150))
                 .total("TOTAL DESPESAS FIXAS (B)", sem(todos(120), 11, 150));
         ImportacaoOrcamentoResultado r = importacao.importar(2027, mudada.bytes(), false);
 
@@ -184,14 +186,45 @@ class ImportacaoOrcamentoTest {
     void gastoVariavelEmContaFixaApontaALinha() {
         PlanilhaOrcamento errada = new PlanilhaOrcamento()
                 .secao("3.0.0.00", "4. GASTOS VARIÁVEIS (TETO RÍGIDO - NORMA 3: MÁX. R$ 1.600/MÊS)")
-                .item("3.4.1.01", "Gastos Variáveis — Lazer", todos(400))
+                .item("3.6.1.01", "Gastos Variáveis — Lazer", todos(400))
                 .total("TOTAL GASTOS VARIÁVEIS (TETO) (D)", todos(400));
 
         assertThatThrownBy(() -> importacao.importar(2027, errada.bytes(), false))
                 .isInstanceOf(RegraContabilException.class)
                 .hasFieldOrPropertyWithValue("codigo", "GRUPO_INVALIDO")
                 .hasMessageContaining("Linha 4")
-                .hasMessageContaining("3.4.1.01");
+                .hasMessageContaining("3.6.1.01");
+    }
+
+    @Test
+    void semSubitemARubricaEONomeDaContaEATitularidadeVemDaColunaE() {
+        PlanilhaOrcamento planilha = new PlanilhaOrcamento()
+                .secao("4.0.0.00", "1. RECEITAS LÍQUIDAS (CLASSE 4 — VPA)")
+                .itemSemSubitem("4.2.1.01", "Rendas Extras Sazonais", todos(100))
+                .item("4.1.1.01", "Salário", "MARISA", todos(5000))
+                .total("TOTAL RECEITAS LÍQUIDAS (A)", todos(5100));
+
+        importacao.importar(2027, planilha.bytes(), false);
+
+        OrcamentoResponse grade = orcamentoService.grade(2027, null);
+        ItemOrcamentoResponse extras = item(grade, "Rendas Extras Sazonais");
+        assertThat(extras.descricao()).isEqualTo("Nota de Rendas Extras Sazonais");
+        assertThat(extras.titularidade()).isEqualTo(Titularidade.COMUM);
+        assertThat(item(grade, "Salário").titularidade()).isEqualTo(Titularidade.MARISA);
+    }
+
+    @Test
+    void layoutAnteriorAoManualERecusado() {
+        PlanilhaOrcamento antiga = PlanilhaOrcamento.layoutAntigo()
+                .secao("4.0.0.00", "1. RECEITAS LÍQUIDAS (CLASSE 4 — VPA)")
+                .item("4.1.1.01", "Salário", todos(5000));
+        // Some a coluna E do cabeçalho, como na planilha de antes da padronização
+        byte[] xlsx = antiga.bytes();
+
+        assertThatThrownBy(() -> importacao.importar(2027, xlsx, false))
+                .isInstanceOf(RegraContabilException.class)
+                .hasFieldOrPropertyWithValue("codigo", "PLANILHA_INVALIDA")
+                .hasMessageContaining("layout do Manual");
     }
 
     @Test

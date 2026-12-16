@@ -47,7 +47,7 @@ class PacoteCargaRealTest {
         // Norma 3 ("Separação de Contas"): contas próprias para os gastos variáveis
         assertThat(contaRepository.findAll()).filteredOn(c -> c.isGastoVariavel())
                 .extracting(c -> c.getCodigo())
-                .containsExactlyInAnyOrder("3.2.1.02", "3.3.2.03", "3.4.1.03", "3.4.2.03");
+                .containsExactlyInAnyOrder("3.2.2.03", "3.3.2.01", "3.4.2.01", "3.6.1.03");
 
         // Inventário da planilha: 12 contratos; consignados BB e empréstimos Fusesc descontados em folha
         assertThat(contratoRepository.count()).isEqualTo(12);
