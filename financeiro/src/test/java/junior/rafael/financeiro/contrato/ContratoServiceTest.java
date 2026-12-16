@@ -77,7 +77,7 @@ class ContratoServiceTest {
                 new PagamentoParcelaRequest(LocalDate.of(2027, 1, 10), banco.getId(), null, null));
 
         assertThat(valor(pagamento, "2.1.1.01", Natureza.D)).isEqualByComparingTo("319.00");
-        assertThat(valor(pagamento, "3.5.1.01", Natureza.D)).isEqualByComparingTo("681.00");
+        assertThat(valor(pagamento, "3.6.2.01", Natureza.D)).isEqualByComparingTo("681.00");
         assertThat(valor(pagamento, "1.1.1.01", Natureza.C)).isEqualByComparingTo("1000.00");
         assertThat(contratoService.saldoAtual(contrato)).isEqualByComparingTo("9681.00");
         assertThat(contrato.getParcelasAVencer()).isEqualTo(11);
@@ -90,7 +90,7 @@ class ContratoServiceTest {
         Lancamento pagamento = contratoService.pagarParcela(contrato.getId(),
                 new PagamentoParcelaRequest(LocalDate.of(2027, 1, 10), banco.getId(), new BigDecimal("680.12"), new BigDecimal("322.40")));
 
-        assertThat(valor(pagamento, "3.5.1.01", Natureza.D)).isEqualByComparingTo("680.12");
+        assertThat(valor(pagamento, "3.6.2.01", Natureza.D)).isEqualByComparingTo("680.12");
         assertThat(valor(pagamento, "1.1.1.01", Natureza.C)).isEqualByComparingTo("1002.52");
         assertThat(contratoService.saldoAtual(contrato)).isEqualByComparingTo("9677.60");
     }

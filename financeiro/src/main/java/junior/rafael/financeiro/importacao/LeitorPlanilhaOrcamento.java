@@ -1,5 +1,6 @@
 package junior.rafael.financeiro.importacao;
 
+import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.exception.RegraContabilException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -21,8 +22,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Lê a aba 6_Orcamento_Fluxo_Anual do .xlsx da planilha: A = conta analítica, B = rubrica, C = descrição,
- * D:O = jan–dez. As seções saem dos títulos "1. RECEITAS…", "2. DESPESAS FIXAS…", "3. PARCELAS…",
+ * Lê a aba 6_Orcamento_Fluxo_Anual do .xlsx da planilha no layout do Manual (Seção 5.4, item 6.a.ii): A = conta
+ * analítica, B = nome da conta, C = subitem ("—" quando não há), D = nota explicativa, E = titularidade, F:Q = jan–dez.
+ * A rubrica do item é o subitem ou, sem ele, o nome da conta. As seções saem dos títulos "1. RECEITAS…", "2. DESPESAS FIXAS…", "3. PARCELAS…",
  * "4. GASTOS VARIÁVEIS…"; da seção 5 em diante não há mais orçamento.
  */
 final class LeitorPlanilhaOrcamento {
@@ -30,10 +32,15 @@ final class LeitorPlanilhaOrcamento {
     /** Título de seção usa "4.0.0.00"; conta analítica tem grupo diferente de zero. */
     private static final Pattern CODIGO_ANALITICA = Pattern.compile("[1-9]\\.[1-9]\\.\\d\\.\\d{2}");
     private static final Pattern TITULO_SECAO = Pattern.compile("^(\\d+)\\.\\s");
-    private static final int COLUNA_JANEIRO = 3;
+    private static final int COLUNA_SUBITEM = 2;
+    private static final int COLUNA_NOTA = 3;
+    private static final int COLUNA_TITULARIDADE = 4;
+    private static final int COLUNA_JANEIRO = 5;
     private static final int ULTIMA_SECAO = 4;
 
-    record Linha(int numero, int secao, String codigoConta, String rubrica, String descricao, List<BigDecimal> valores) {
+    /** titularidade nula: a planilha não informou e vale a sugerida pela conta. */
+    record Linha(int numero, int secao, String codigoConta, String rubrica, String descricao, Titularidade titularidade,
+                 List<BigDecimal> valores) {
     }
 
     /** linhas das seções 1 a 4 e, por seção, a linha TOTAL da planilha (quando existe). */
@@ -70,6 +77,10 @@ final class LeitorPlanilhaOrcamento {
         for (Row row : aba) {
             String a = texto(row.getCell(0));
             String b = texto(row.getCell(1));
+            if (normalizar(a).startsWith("conta contabil")) {
+                exigirLayoutDoManual(row);
+                continue;
+            }
             boolean contaAnalitica = CODIGO_ANALITICA.matcher(a).matches();
             Matcher titulo = TITULO_SECAO.matcher(b);
             if (!contaAnalitica && titulo.find()) {
@@ -83,13 +94,41 @@ final class LeitorPlanilhaOrcamento {
                 continue;
             }
             if (contaAnalitica) {
-                linhas.add(new Linha(row.getRowNum() + 1, secao, a, b, texto(row.getCell(2)), meses(row)));
+                String subitem = texto(row.getCell(COLUNA_SUBITEM));
+                String rubrica = subitem.isEmpty() || subitem.equals("—") ? b : subitem;
+                linhas.add(new Linha(row.getRowNum() + 1, secao, a, rubrica, nuloSeVazio(texto(row.getCell(COLUNA_NOTA))),
+                        titularidade(row), meses(row)));
             } else if (normalizar(b).startsWith("total")) {
                 // Só a primeira: depois do TOTAL (D) vem o TOTAL SAÍDAS OPERACIONAIS (E = B + C + D)
                 totais.putIfAbsent(secao, meses(row));
             }
         }
         return new Planilha(linhas, totais);
+    }
+
+    /** Cabeçalho de outro layout (ex.: meses em D:O, de antes da padronização) desalinharia todas as colunas. */
+    private static void exigirLayoutDoManual(Row cabecalho) {
+        if (!normalizar(texto(cabecalho.getCell(COLUNA_TITULARIDADE))).startsWith("titularidade")) {
+            throw new RegraContabilException("PLANILHA_INVALIDA", "Cabeçalho da aba de orçamento (linha "
+                    + (cabecalho.getRowNum() + 1) + ") fora do layout do Manual: esperado A = Conta Contábil, B = Nome da Conta, "
+                    + "C = Subitem, D = Nota Explicativa, E = Titularidade e F:Q = jan–dez");
+        }
+    }
+
+    private static Titularidade titularidade(Row row) {
+        String valor = normalizar(texto(row.getCell(COLUNA_TITULARIDADE))).toUpperCase(Locale.ROOT);
+        if (valor.isEmpty() || valor.equals("—")) {
+            return null;
+        }
+        try {
+            return Titularidade.valueOf(valor);
+        } catch (IllegalArgumentException e) {
+            throw invalido(row, texto(row.getCell(COLUNA_TITULARIDADE)));
+        }
+    }
+
+    private static String nuloSeVazio(String texto) {
+        return texto.isEmpty() || texto.equals("—") ? null : texto;
     }
 
     private static List<BigDecimal> meses(Row row) {

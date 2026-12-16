@@ -76,7 +76,7 @@ public class ImportacaoOrcamentoService {
             if (existente.isEmpty()) {
                 criados++;
                 if (!simular) {
-                    orcamentoService.novoItem(exercicio, conta, l.rubrica(), l.descricao(), null, grupos.get(l), l.valores());
+                    orcamentoService.novoItem(exercicio, conta, l.rubrica(), l.descricao(), l.titularidade(), grupos.get(l), l.valores());
                 }
             } else if (OrcamentoService.mesmosValores(existente.get().getValores(), l.valores())) {
                 iguais++;
