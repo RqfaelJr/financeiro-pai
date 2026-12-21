@@ -49,8 +49,11 @@ class PacoteCargaRealTest {
                 .extracting(c -> c.getCodigo())
                 .containsExactlyInAnyOrder("3.2.2.03", "3.3.2.01", "3.4.2.01", "3.6.1.03");
 
-        // Inventário da planilha: 12 contratos; consignados BB e empréstimos Fusesc descontados em folha
-        assertThat(contratoRepository.count()).isEqualTo(12);
+        // Inventário da planilha: 11 contratos (fatura Magalu quitada em 20/12, fora para bater com a aba 6); consignados
+        // BB e empréstimos Fusesc descontados em folha
+        assertThat(contratoRepository.count()).isEqualTo(11);
+        assertThat(contratoRepository.findByIdExterno("DIV-02")).isEmpty();
+        assertThat(contaRepository.findByCodigo("2.1.2.03")).isPresent(); // a conta fica, zerada, para faturas futuras
         assertThat(contratoRepository.findAll()).filteredOn(ContratoPassivo::isDescontoEmFolha)
                 .extracting(ContratoPassivo::getIdExterno)
                 .containsExactlyInAnyOrder("DIV-03", "DIV-04", "DIV-05", "DIV-07", "DIV-08", "DIV-09");
@@ -61,8 +64,8 @@ class PacoteCargaRealTest {
 
         BalancoPatrimonialResponse bp = relatorioService.balancoPatrimonial(ABERTURA, null);
         assertThat(bp.totalAtivo()).isEqualByComparingTo("394200.93"); // BB e VA com saldos fictícios (carga/LEIA-ME.md)
-        assertThat(bp.totalPassivo()).isEqualByComparingTo("333929.29");
-        assertThat(bp.totalPatrimonioLiquido()).isEqualByComparingTo("60271.64");
+        assertThat(bp.totalPassivo()).isEqualByComparingTo("332727.57");
+        assertThat(bp.totalPatrimonioLiquido()).isEqualByComparingTo("61473.36");
 
         BigDecimal somaDosTitulares = BigDecimal.ZERO;
         for (Titularidade t : Titularidade.values()) {

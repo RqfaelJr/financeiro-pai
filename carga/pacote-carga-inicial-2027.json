@@ -156,7 +156,7 @@
       "titularidade": "COMUM",
       "classificacaoDfc": "Operacional",
       "regime": "COMPETENCIA",
-      "saldoInicial": 1201.72,
+      "saldoInicial": 0,
       "tetoMensalReferencia": 0,
       "foraCaixaLivre": false,
       "status": "ATIVA"
@@ -653,20 +653,6 @@
       "inicioCarencia": "2027-01",
       "status": "ATIVO",
       "formaDebito": "Conta Corrente"
-    },
-    {
-      "id": "DIV-02",
-      "credor": "Cartão Magalu (Fatura)",
-      "contrato": "MAGALU",
-      "titularidade": "COMUM",
-      "saldoDevedor": 1201.72,
-      "valorParcela": 1201.72,
-      "parcelasAVencer": 1,
-      "taxaJurosMensalPct": 0,
-      "inicioCarencia": "2027-01",
-      "status": "ATIVO",
-      "formaDebito": "Cartão de Crédito",
-      "observacoes": "Fatura de 20/12 quitada integralmente; sem rotativo"
     },
     {
       "id": "DIV-03",
