@@ -33,6 +33,9 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Janeiro/2027 fictício de Rafael, com as contas classificadas como no Anexo I: folha pela transitória, consignado em
@@ -181,6 +184,16 @@ class DfcTest {
         }
         assertLinha(dfcService.dfc(Periodicidade.MES, 2027, 1, null).operacionais(), "1.1", "10293.06");
         assertLinha(dfcService.dfc(Periodicidade.MES, 2027, 1, Titularidade.MARISA).operacionais(), "1.1", "2600.00");
+    }
+
+    @Test
+    void endpointDaDfc() throws Exception {
+        mvc.perform(get("/api/v1/relatorios/dfc").param("periodicidade", "ANO").param("ano", "2027"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conciliado").value(true))
+                .andExpect(jsonPath("$.operacionais[0].referencia").value("1"));
+        mvc.perform(get("/api/v1/relatorios/dfc").param("periodicidade", "MES").param("ano", "2027"))
+                .andExpect(status().isUnprocessableEntity());
     }
 
     private static void assertLinha(List<DfcResponse.LinhaDfc> linhas, String ref, String atual) {
