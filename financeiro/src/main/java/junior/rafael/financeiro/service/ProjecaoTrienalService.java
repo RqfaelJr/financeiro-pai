@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -103,7 +104,10 @@ public class ProjecaoTrienalService {
                         .mapToObj(ano -> razao(totalParcelas.valores().get(ano), totalReceitas.valores().get(ano)))
                         .toArray(BigDecimal[]::new)),
                 razao(totalParcelas.acumulado(), totalReceitas.acumulado()));
-        String diagnostico = resultado.acumulado().signum() >= 0 ? "SUPERÁVIT TRIENAL" : "DÉFICIT ESTRUTURAL";
+        boolean semOrcamento = totalReceitas.valores().stream().allMatch(v -> v.signum() == 0)
+                && saidas.valores().stream().allMatch(v -> v.signum() == 0);
+        String diagnostico = semOrcamento ? "SEM ORÇAMENTO"
+                : resultado.acumulado().signum() >= 0 ? "SUPERÁVIT TRIENAL" : "DÉFICIT ESTRUTURAL";
 
         return new ProjecaoTrienalResponse(exercicio, titular, premissas, List.of(exercicio, exercicio + 1, exercicio + 2),
                 receitas, totalReceitas, despesas, totalDespesas, parcelas, totalParcelas, amortizacao, saidas, resultado,
@@ -131,7 +135,9 @@ public class ProjecaoTrienalService {
                 valores.computeIfAbsent(p.contratoId(), id -> zeros())[ano] = p.total();
             }
         }
+        // Contrato que só começa em T+1 ou T+2 entra na ordem de conta, como os demais
         return primeiro.values().stream()
+                .sorted(Comparator.comparing(ItemOrcamentoResponse::codigoConta).thenComparing(ItemOrcamentoResponse::contratoId))
                 .map(p -> linha(p.codigoConta(), p.rubrica(), p.titularidade(), List.of(valores.get(p.contratoId()))))
                 .toList();
     }

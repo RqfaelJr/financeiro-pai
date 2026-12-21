@@ -107,7 +107,7 @@ function renderProjecao() {
   document.getElementById("projecao").innerHTML = `
     <div class="card">
       <div class="card-header"><h3 class="card-title">Síntese do resultado orçamentário trienal — ${titular}</h3>
-        ${selo(d.diagnostico === "SUPERÁVIT TRIENAL", d.diagnostico)}</div>
+        <span class="badge ${{ "SUPERÁVIT TRIENAL": "badge-success", "SEM ORÇAMENTO": "badge-warning" }[d.diagnostico] || "badge-danger"}">${escapeHtml(d.diagnostico)}</span></div>
       <div class="kpi-grid">
         ${d.anos.map((a, i) => kpi(`Resultado ${a} (${["T", "T+1", "T+2"][i]})`, d.resultado.valores[i])).join("")}
         ${kpi("Acumulado trienal", d.resultado.acumulado)}
@@ -130,18 +130,18 @@ function renderProjecao() {
           ${linhaProj(d.comprometimento, { formato: pct, classe: alerta })}
         </tbody>
       </table></div>
-      <p class="page-subtitle" style="margin-top:12px">Comprometimento em vermelho acima de 30% da receita (alerta LRF).</p>
+      <p class="page-subtitle" style="margin-top:12px">Comprometimento em vermelho acima de 30% da receita (alerta LRF).
+        Na necessidade média mensal, o Acumulado é a média mensal no triênio (resultado acumulado ÷ 36).</p>
     </div>`;
-}
-
-function selo(ok, texto) {
-  return `<span class="badge ${ok ? "badge-success" : "badge-danger"}">${escapeHtml(texto)}</span>`;
 }
 
 function renderSimulacao() {
   if (!projecao) return;
   const n = id => Number(document.getElementById(id).value) || 0;
   const mes = Math.min(12, Math.max(1, Math.round(n("sMesInicio")) || 1));
+  // O campo mostra o mês que o cálculo usou (15 vira 12); vazio fica vazio enquanto se digita
+  const campoMes = document.getElementById("sMesInicio");
+  if (campoMes.value !== "" && Number(campoMes.value) !== mes) campoMes.value = mes;
   const base = projecao.resultado.valores.map(Number);
   const s = simularImpacto(base, {
     despesaMensal: n("sDespesaMensal"), despesaPontual: n("sDespesaPontual"), receitaMensal: n("sReceitaMensal"), mesInicio: mes
