@@ -20,13 +20,16 @@ import junior.rafael.financeiro.request.ItemOrcamentoRequest;
 import junior.rafael.financeiro.request.LancamentoRequest;
 import junior.rafael.financeiro.request.PagamentoParcelaRequest;
 import junior.rafael.financeiro.request.PartidaRequest;
+import junior.rafael.financeiro.response.BoResponse;
 import junior.rafael.financeiro.response.PrevistoRealizadoLinha;
 import junior.rafael.financeiro.service.AberturaService;
+import junior.rafael.financeiro.service.BalancoOrcamentarioService;
 import junior.rafael.financeiro.service.ContaService;
 import junior.rafael.financeiro.service.ContratoService;
 import junior.rafael.financeiro.service.LancamentoService;
 import junior.rafael.financeiro.service.OrcamentoService;
 import junior.rafael.financeiro.service.PrevistoRealizadoService;
+import junior.rafael.financeiro.service.RelatorioService.Periodicidade;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +39,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,6 +55,8 @@ class PrevistoRealizadoTest {
 
     @Autowired
     PrevistoRealizadoService service;
+    @Autowired
+    BalancoOrcamentarioService boService;
     @Autowired
     LancamentoService lancamentoService;
     @Autowired
@@ -151,6 +157,61 @@ class PrevistoRealizadoTest {
         lancamentoService.estornar(pagamentoCdc.getId(), new EstornoRequest(LocalDate.of(2027, 1, 15), "Pago em duplicidade"));
 
         assertMes(service.porContaEMes(2027, Titularidade.RAFAEL), "2.1.1.01", 1, "450.00", "1150.00", "700.00");
+    }
+
+    @Test
+    void captacaoEResgateVaoParaEntradaDeCapital() {
+        LocalDate fev = LocalDate.of(2027, 2, 3);
+        lancar(fev, Titularidade.RAFAEL, p(banco, Natureza.D, "5000.00"), p(emprestimos, Natureza.C, "5000.00"));
+        lancar(fev, Titularidade.RAFAEL, p(banco, Natureza.D, "300.00"), p(previdencia, Natureza.C, "300.00"));
+
+        List<PrevistoRealizadoLinha> l = service.porContaEMes(2027, Titularidade.RAFAEL);
+
+        PrevistoRealizadoLinha passivo = linha(l, "2.1.1.01", 2);
+        assertThat(passivo.realizado()).isEqualByComparingTo("0");
+        assertThat(passivo.entradaCapital()).isEqualByComparingTo("5000.00");
+        assertThat(passivo.desvio()).isEqualByComparingTo(passivo.previsto().negate());
+        assertThat(linha(l, "1.2.2.01", 2).entradaCapital()).isEqualByComparingTo("300.00");
+        assertThat(linha(l, "1.2.2.01", 2).realizado()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void consolidadoIncluiTodosOsTitulares() {
+        lancar(LocalDate.of(2027, 1, 6), Titularidade.MARISA, p(banco, Natureza.D, "2600.00"), p(salarioMarisa, Natureza.C, "2600.00"));
+
+        assertThat(service.porContaEMes(2027, Titularidade.RAFAEL)).noneMatch(x -> x.codigoConta().equals("4.1.1.02")
+                && x.realizado().signum() != 0);
+        assertMes(service.porContaEMes(2027, null), "4.1.1.02", 1, "2600.00", "2600.00", "0");
+    }
+
+    @Test
+    void realizadoBateComOBo() {
+        lancar(LocalDate.of(2027, 2, 3), Titularidade.RAFAEL, p(banco, Natureza.D, "5000.00"), p(emprestimos, Natureza.C, "5000.00"));
+        lancar(LocalDate.of(2027, 2, 4), Titularidade.RAFAEL, p(banco, Natureza.D, "300.00"), p(previdencia, Natureza.C, "300.00"));
+
+        List<PrevistoRealizadoLinha> l = service.porContaEMes(2027, Titularidade.RAFAEL);
+        BoResponse bo = boService.bo(Periodicidade.ANO, 2027, null, Titularidade.RAFAEL);
+
+        assertThat(soma(l, "4.", false)).isEqualByComparingTo(bo("1.1", bo).add(bo("1.2", bo)).add(bo("1.3", bo)));
+        assertThat(soma(l, "3.", false)).isEqualByComparingTo(bo("3.1", bo).add(bo("3.2", bo)).add(bo("3.3", bo)));
+        assertThat(soma(l, "2.", false)).isEqualByComparingTo(bo("4.1", bo).add(bo("4.2", bo)));
+        assertThat(soma(l, "1.2.", false)).isEqualByComparingTo(bo("4.3", bo));
+        assertThat(soma(l, "", true)).isEqualByComparingTo(bo("2.1", bo).add(bo("2.2", bo)));
+    }
+
+    private static BigDecimal soma(List<PrevistoRealizadoLinha> linhas, String prefixo, boolean capital) {
+        return linhas.stream().filter(x -> x.codigoConta().startsWith(prefixo))
+                .map(x -> capital ? x.entradaCapital() : x.realizado()).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static BigDecimal bo(String ref, BoResponse bo) {
+        return java.util.stream.Stream.concat(bo.receitas().stream().map(r -> Map.entry(r.referencia(), r.realizada())),
+                        bo.despesas().stream().map(d -> Map.entry(d.referencia(), d.paga())))
+                .filter(e -> e.getKey().equals(ref)).map(Map.Entry::getValue).findFirst().orElseThrow();
+    }
+
+    private static PrevistoRealizadoLinha linha(List<PrevistoRealizadoLinha> linhas, String conta, int mes) {
+        return linhas.stream().filter(x -> x.codigoConta().equals(conta) && x.mes() == mes).findFirst().orElseThrow();
     }
 
     private static void assertMes(List<PrevistoRealizadoLinha> linhas, String conta, int mes, String previsto,
