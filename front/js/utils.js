@@ -7,7 +7,7 @@ const ROTAS = [
   { id: "orcamento", titulo: "📊 Orçamento", href: "pages/orcamento.html" },
   { id: "projecao", titulo: "🧭 Projeção AFO", href: "pages/projecao.html" },
   { id: "relatorios", titulo: "📈 Relatórios", href: "pages/relatorios.html" },
-  { id: "importacao", titulo: "🔄 Importação", href: "pages/importacao.html" }
+  { id: "importacao", titulo: "🔄 Importação / Exportação", href: "pages/importacao.html" }
 ];
 
 const TITULARES = ["RAFAEL", "MARISA", "COMUM"];

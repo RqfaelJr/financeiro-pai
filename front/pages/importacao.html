@@ -10,7 +10,7 @@
   <script src="../js/utils.js"></script>
   <script src="../js/api.js"></script>
   <script>
-    const main = montarLayout("importacao", "Importação");
+    const main = montarLayout("importacao", "Importação / Exportação");
     let pacote = null;
 
     main.innerHTML = `
@@ -42,7 +42,42 @@
           <div class="form-group"><label>&nbsp;</label><button type="button" class="btn btn-primary" id="btnCsv">Importar CSV</button></div>
         </div>
       </div>
-      <div id="resultado"></div>`;
+      <div id="resultado"></div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">Exportação — Pacote de Auditoria</h3></div>
+        <p class="page-subtitle">Exercício inteiro (BP em 31/12): validações, balancete, BP, DRE, BO, BF, DFC, diário, previsto × realizado
+          por conta e mês e projeção AFO. CSV com separador ";", UTF-8 e decimal com vírgula, para conferência no Excel ou análise externa.</p>
+        <div class="filters-row">
+          <div class="form-group"><label>Exercício</label>
+            <input type="number" class="form-control" id="expExercicio" value="2027" min="2027" max="2099" /></div>
+          <div class="form-group"><label>Titular</label>
+            <select class="form-control" id="expTitular">${opcoesTitular("CONSOLIDADO", true)}</select></div>
+        </div>
+        <div id="linksExportacao"></div>
+      </div>`;
+
+    const ARQUIVOS_CSV = ["validacoes", "balancete", "bp", "dre", "bo", "bf", "dfc", "diario", "previsto-realizado", "projecao-afo"];
+
+    function urlExportacao(sufixo) {
+      const url = new URL(`${API_BASE_URL}/exportacao/pacote-auditoria${sufixo}`);
+      url.searchParams.set("exercicio", document.getElementById("expExercicio").value);
+      url.searchParams.set("titularidade", document.getElementById("expTitular").value);
+      return url.toString();
+    }
+
+    function renderLinksExportacao() {
+      document.getElementById("linksExportacao").innerHTML = `
+        <div class="filters-row">
+          <a class="btn btn-primary" href="${urlExportacao("")}" target="_blank" rel="noopener">Baixar JSON</a>
+          <a class="btn btn-primary" href="${urlExportacao(".zip")}">Baixar ZIP (10 CSVs)</a>
+        </div>
+        <p class="page-subtitle" style="margin-top:12px">CSVs individuais:
+          ${ARQUIVOS_CSV.map(a => `<a href="${urlExportacao(`/${a}.csv`)}">${a}.csv</a>`).join(" · ")}</p>`;
+    }
+
+    document.getElementById("expExercicio").addEventListener("change", renderLinksExportacao);
+    document.getElementById("expTitular").addEventListener("change", renderLinksExportacao);
+    renderLinksExportacao();
 
     document.getElementById("btnCsv").addEventListener("click", async () => {
       const arquivo = document.getElementById("arquivoCsv").files[0];
