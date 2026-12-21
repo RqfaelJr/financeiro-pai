@@ -40,6 +40,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -69,12 +70,7 @@ public class PacoteAuditoriaService {
         BoResponse bo = boService.bo(Periodicidade.ANO, exercicio, null, titular);
         BfResponse bf = bfService.bf(Periodicidade.ANO, exercicio, null, titular);
         DfcResponse dfc = dfcService.dfc(Periodicidade.ANO, exercicio, null, titular);
-        List<Validacao> validacoes = List.of(
-                new Validacao("balancete", "Débitos = Créditos", balancete.equilibrado()),
-                new Validacao("bp", "EQUILIBRADO", bp.equilibrado()),
-                new Validacao("bo", "BALANCEADO", bo.balanceado()),
-                new Validacao("bf", "EQUILIBRADO", bf.equilibrado()),
-                new Validacao("dfc", "CONCILIADO", dfc.conciliado()));
+        List<Validacao> validacoes = validacoes(balancete, bp, bo, bf, dfc);
 
         return new PacoteAuditoria(exercicio, titular, LocalDateTime.now(), inicio, fim, validacoes, balancete, bp,
                 relatorioService.dre(Periodicidade.ANO, exercicio, null, titular), bo, bf, dfc,
@@ -84,65 +80,118 @@ public class PacoteAuditoriaService {
 
     /** Os 10 CSVs do pacote, na ordem do download. */
     public List<TabelaCsv> tabelas(PacoteAuditoria p) {
-        BalancoPatrimonialResponse bp = p.bp();
-        BoResponse bo = p.bo();
-        BfResponse bf = p.bf();
-        DfcResponse dfc = p.dfc();
-        DreResponse dre = p.dre();
         return List.of(
                 TabelaCsv.de("validacoes", p.validacoes(), Validacao.class),
-                TabelaCsv.deQuadros("balancete", quadros(
-                        "Contas", p.balancete().linhas(),
-                        "Totais", List.of(
-                                new Item("totalDebitos", p.balancete().totalDebitos()),
-                                new Item("totalCreditos", p.balancete().totalCreditos()),
-                                new Item("equilibrado", p.balancete().equilibrado())))),
-                TabelaCsv.deQuadros("bp", quadros(
-                        "Ativo", bp.ativo(),
-                        "Passivo Circulante", bp.passivoCirculante(),
-                        "Passivo Não Circulante", bp.passivoNaoCirculante(),
-                        "Patrimônio Líquido", bp.patrimonioLiquido(),
-                        "Totais", List.of(
-                                new Item("resultadoExerciciosAnteriores", bp.resultadoExerciciosAnteriores()),
-                                new Item("resultadoExercicio", bp.resultadoExercicio()),
-                                new Item("totalAtivo", bp.totalAtivo()),
-                                new Item("totalPassivoCirculante", bp.totalPassivoCirculante()),
-                                new Item("totalPassivoNaoCirculante", bp.totalPassivoNaoCirculante()),
-                                new Item("totalPassivo", bp.totalPassivo()),
-                                new Item("totalPatrimonioLiquido", bp.totalPatrimonioLiquido()),
-                                new Item("totalPassivoEPatrimonioLiquido", bp.totalPassivoEPatrimonioLiquido()),
-                                new Item("equilibrado", bp.equilibrado())))),
-                TabelaCsv.deQuadros("dre", quadros(
-                        "Linhas", dre.linhas(),
-                        "Totais", List.of(
-                                new Item("totalReceitas", dre.totalReceitas()),
-                                new Item("totalDespesas", dre.totalDespesas()),
-                                new Item("resultado", dre.resultado()),
-                                new Item("totalReceitasAcumulado", dre.totalReceitasAcumulado()),
-                                new Item("totalDespesasAcumulado", dre.totalDespesasAcumulado()),
-                                new Item("resultadoAcumulado", dre.resultadoAcumulado())))),
-                TabelaCsv.deQuadros("bo", quadros(
-                        "Receitas", bo.receitas(),
-                        "Total Receitas", List.of(bo.totalReceitas(), bo.deficit(), bo.totalGeralReceitas()),
-                        "Despesas", bo.despesas(),
-                        "Total Despesas", List.of(bo.totalDespesas(), bo.superavit(), bo.totalGeralDespesas()),
-                        "Indicadores", comSelo(TabelaCsv.itens(bo.indicadores()), "balanceado", bo.balanceado()))),
-                TabelaCsv.deQuadros("bf", quadros(
-                        "Ingressos", bf.ingressos(),
-                        "Total Ingressos", List.of(bf.totalIngressos()),
-                        "Dispêndios", bf.dispendios(),
-                        "Total Dispêndios", List.of(bf.totalDispendios()),
-                        "Indicadores", comSelo(TabelaCsv.itens(bf.indicadores()), "equilibrado", bf.equilibrado()))),
-                TabelaCsv.deQuadros("dfc", quadros(
-                        "Operacional", dfc.operacionais(),
-                        "Investimento", dfc.investimento(),
-                        "Financiamento", dfc.financiamento(),
-                        "Outros", dfc.outros(),
-                        "Conciliação", dfc.conciliacao(),
-                        "Indicadores", comSelo(TabelaCsv.itens(dfc.indicadores()), "conciliado", dfc.conciliado()))),
+                balancete(p.balancete()),
+                bp(p.bp()),
+                dre(p.dre()),
+                bo(p.bo()),
+                bf(p.bf()),
+                dfc(p.dfc()),
                 TabelaCsv.de("diario", p.diario(), LinhaDiario.class),
                 TabelaCsv.de("previsto-realizado", p.previstoRealizado(), PrevistoRealizadoLinha.class),
-                TabelaCsv.de("projecao-afo", projecaoAfo(p.projecaoAfo()), LinhaAfo.class));
+                projecaoAfo(p.projecaoAfo()));
+    }
+
+    /** Um CSV do pacote, montando só o relatório de que ele depende; vazio quando o nome não existe. */
+    public Optional<TabelaCsv> tabela(String nome, int exercicio, Titularidade titular) {
+        LocalDate inicio = LocalDate.of(exercicio, 1, 1);
+        LocalDate fim = LocalDate.of(exercicio, 12, 31);
+        TabelaCsv tabela = switch (nome) {
+            case "validacoes" -> TabelaCsv.de(nome, validacoes(relatorioService.balancete(inicio, fim, titular),
+                    relatorioService.balancoPatrimonial(fim, titular), boService.bo(Periodicidade.ANO, exercicio, null, titular),
+                    bfService.bf(Periodicidade.ANO, exercicio, null, titular),
+                    dfcService.dfc(Periodicidade.ANO, exercicio, null, titular)), Validacao.class);
+            case "balancete" -> balancete(relatorioService.balancete(inicio, fim, titular));
+            case "bp" -> bp(relatorioService.balancoPatrimonial(fim, titular));
+            case "dre" -> dre(relatorioService.dre(Periodicidade.ANO, exercicio, null, titular));
+            case "bo" -> bo(boService.bo(Periodicidade.ANO, exercicio, null, titular));
+            case "bf" -> bf(bfService.bf(Periodicidade.ANO, exercicio, null, titular));
+            case "dfc" -> dfc(dfcService.dfc(Periodicidade.ANO, exercicio, null, titular));
+            case "diario" -> TabelaCsv.de(nome, diario(inicio, fim, titular), LinhaDiario.class);
+            case "previsto-realizado" -> TabelaCsv.de(nome, previstoRealizadoService.porContaEMes(exercicio, titular),
+                    PrevistoRealizadoLinha.class);
+            case "projecao-afo" -> projecaoAfo(projecaoService.projetar(exercicio, titular));
+            default -> null;
+        };
+        return Optional.ofNullable(tabela);
+    }
+
+    private static List<Validacao> validacoes(BalanceteResponse balancete, BalancoPatrimonialResponse bp, BoResponse bo,
+                                              BfResponse bf, DfcResponse dfc) {
+        return List.of(
+                new Validacao("balancete", "Débitos = Créditos", balancete.equilibrado()),
+                new Validacao("bp", "EQUILIBRADO", bp.equilibrado()),
+                new Validacao("bo", "BALANCEADO", bo.balanceado()),
+                new Validacao("bf", "EQUILIBRADO", bf.equilibrado()),
+                new Validacao("dfc", "CONCILIADO", dfc.conciliado()));
+    }
+
+    private static TabelaCsv balancete(BalanceteResponse b) {
+        return TabelaCsv.deQuadros("balancete", quadros(
+                "Contas", b.linhas(),
+                "Totais", List.of(
+                        new Item("totalDebitos", b.totalDebitos()),
+                        new Item("totalCreditos", b.totalCreditos()),
+                        new Item("equilibrado", b.equilibrado()))));
+    }
+
+    private static TabelaCsv bp(BalancoPatrimonialResponse bp) {
+        return TabelaCsv.deQuadros("bp", quadros(
+                "Ativo", bp.ativo(),
+                "Passivo Circulante", bp.passivoCirculante(),
+                "Passivo Não Circulante", bp.passivoNaoCirculante(),
+                "Patrimônio Líquido", bp.patrimonioLiquido(),
+                "Totais", List.of(
+                        new Item("resultadoExerciciosAnteriores", bp.resultadoExerciciosAnteriores()),
+                        new Item("resultadoExercicio", bp.resultadoExercicio()),
+                        new Item("totalAtivo", bp.totalAtivo()),
+                        new Item("totalPassivoCirculante", bp.totalPassivoCirculante()),
+                        new Item("totalPassivoNaoCirculante", bp.totalPassivoNaoCirculante()),
+                        new Item("totalPassivo", bp.totalPassivo()),
+                        new Item("totalPatrimonioLiquido", bp.totalPatrimonioLiquido()),
+                        new Item("totalPassivoEPatrimonioLiquido", bp.totalPassivoEPatrimonioLiquido()),
+                        new Item("equilibrado", bp.equilibrado()))));
+    }
+
+    private static TabelaCsv dre(DreResponse dre) {
+        return TabelaCsv.deQuadros("dre", quadros(
+                "Linhas", dre.linhas(),
+                "Totais", List.of(
+                        new Item("totalReceitas", dre.totalReceitas()),
+                        new Item("totalDespesas", dre.totalDespesas()),
+                        new Item("resultado", dre.resultado()),
+                        new Item("totalReceitasAcumulado", dre.totalReceitasAcumulado()),
+                        new Item("totalDespesasAcumulado", dre.totalDespesasAcumulado()),
+                        new Item("resultadoAcumulado", dre.resultadoAcumulado()))));
+    }
+
+    private static TabelaCsv bo(BoResponse bo) {
+        return TabelaCsv.deQuadros("bo", quadros(
+                "Receitas", bo.receitas(),
+                "Total Receitas", List.of(bo.totalReceitas(), bo.deficit(), bo.totalGeralReceitas()),
+                "Despesas", bo.despesas(),
+                "Total Despesas", List.of(bo.totalDespesas(), bo.superavit(), bo.totalGeralDespesas()),
+                "Indicadores", comSelo(TabelaCsv.itens(bo.indicadores()), "balanceado", bo.balanceado())));
+    }
+
+    private static TabelaCsv bf(BfResponse bf) {
+        return TabelaCsv.deQuadros("bf", quadros(
+                "Ingressos", bf.ingressos(),
+                "Total Ingressos", List.of(bf.totalIngressos()),
+                "Dispêndios", bf.dispendios(),
+                "Total Dispêndios", List.of(bf.totalDispendios()),
+                "Indicadores", comSelo(TabelaCsv.itens(bf.indicadores()), "equilibrado", bf.equilibrado())));
+    }
+
+    private static TabelaCsv dfc(DfcResponse dfc) {
+        return TabelaCsv.deQuadros("dfc", quadros(
+                "Operacional", dfc.operacionais(),
+                "Investimento", dfc.investimento(),
+                "Financiamento", dfc.financiamento(),
+                "Outros", dfc.outros(),
+                "Conciliação", dfc.conciliacao(),
+                "Indicadores", comSelo(TabelaCsv.itens(dfc.indicadores()), "conciliado", dfc.conciliado())));
     }
 
     /** CSVs num ZIP, um arquivo {@code <nome>.csv} por tabela. */
@@ -160,18 +209,17 @@ public class PacoteAuditoriaService {
         return bytes.toByteArray();
     }
 
-    /** Linha achatada da projeção AFO: T, T+1 e T+2 em colunas. */
-    record LinhaAfo(String bloco, String codigoConta, String rubrica, Titularidade titularidade, Object t, Object t1,
-                    Object t2, Object acumulado) {
-    }
-
-    private static List<LinhaAfo> projecaoAfo(ProjecaoTrienalResponse a) {
-        List<LinhaAfo> linhas = new ArrayList<>();
+    /** Projeção AFO achatada, com uma coluna por ano (ex.: a2027, a2028, a2029). */
+    private static TabelaCsv projecaoAfo(ProjecaoTrienalResponse a) {
+        List<String> colunas = new ArrayList<>(List.of("bloco", "codigoConta", "rubrica", "titularidade"));
+        a.anos().forEach(ano -> colunas.add("a" + ano));
+        colunas.add("acumulado");
+        List<List<Object>> linhas = new ArrayList<>();
         PremissaProjecaoResponse pr = a.premissas();
-        linhas.add(new LinhaAfo("Premissas", null, "taxaReceitas", null, pr.taxaReceitas(), null, null, null));
-        linhas.add(new LinhaAfo("Premissas", null, "taxaDespesas", null, pr.taxaDespesas(), null, null, null));
-        linhas.add(new LinhaAfo("Premissas", null, "amortizacaoExtraAnual", null, pr.amortizacaoExtraAnual(), null, null, null));
-        linhas.add(new LinhaAfo("Premissas", null, "gravada", null, pr.gravada(), null, null, null));
+        linhas.add(avulsa("Premissas", "taxaReceitas", pr.taxaReceitas()));
+        linhas.add(avulsa("Premissas", "taxaDespesas", pr.taxaDespesas()));
+        linhas.add(avulsa("Premissas", "amortizacaoExtraAnual", pr.amortizacaoExtraAnual()));
+        linhas.add(avulsa("Premissas", "gravada", pr.gravada()));
         a.receitas().forEach(l -> linhas.add(afo("Receitas", l)));
         linhas.add(afo("Receitas", a.totalReceitas()));
         a.despesas().forEach(l -> linhas.add(afo("Despesas", l)));
@@ -182,12 +230,17 @@ public class PacoteAuditoriaService {
                 a.comprometimento())) {
             linhas.add(afo("Consolidação", l));
         }
-        linhas.add(new LinhaAfo("Consolidação", null, "diagnostico", null, a.diagnostico(), null, null, null));
-        return linhas;
+        linhas.add(avulsa("Consolidação", "diagnostico", a.diagnostico()));
+        return new TabelaCsv("projecao-afo", colunas, linhas);
     }
 
-    private static LinhaAfo afo(String bloco, LinhaProjecao l) {
-        return new LinhaAfo(bloco, l.codigoConta(), l.rubrica(), l.titularidade(), l.valores().get(0), l.valores().get(1),
+    /** Premissa ou diagnóstico: o valor vai na coluna do primeiro ano. */
+    private static List<Object> avulsa(String bloco, String rubrica, Object valor) {
+        return Arrays.asList(bloco, null, rubrica, null, valor, null, null, null);
+    }
+
+    private static List<Object> afo(String bloco, LinhaProjecao l) {
+        return Arrays.asList(bloco, l.codigoConta(), l.rubrica(), l.titularidade(), l.valores().get(0), l.valores().get(1),
                 l.valores().get(2), l.acumulado());
     }
 

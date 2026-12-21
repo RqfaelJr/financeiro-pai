@@ -63,6 +63,9 @@ public record TabelaCsv(String nome, List<String> colunas, List<List<Object>> li
         if (v == null) {
             return "";
         }
+        if (v instanceof java.util.Collection<?> || v instanceof Record) {
+            throw new IllegalArgumentException("Célula de CSV não aceita lista nem registro: " + v);
+        }
         String texto = v instanceof BigDecimal b ? b.toPlainString().replace('.', ',') : v.toString();
         // Texto que começa com = + - @ viraria fórmula no Excel ("-Tarifa", "+PIX"); números negativos ficam como estão
         if (v instanceof String && !texto.isEmpty() && "=+-@\t\r".indexOf(texto.charAt(0)) >= 0) {
@@ -95,6 +98,8 @@ public record TabelaCsv(String nome, List<String> colunas, List<List<Object>> li
         for (RecordComponent c : r.getClass().getRecordComponents()) {
             if (c.getName().equals(componente)) {
                 try {
+                    // Records de teste ou de outro pacote podem não ser públicos
+                    c.getAccessor().setAccessible(true);
                     return c.getAccessor().invoke(r);
                 } catch (ReflectiveOperationException e) {
                     throw new IllegalStateException(e);
