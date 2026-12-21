@@ -58,24 +58,26 @@
 
     const ARQUIVOS_CSV = ["validacoes", "balancete", "bp", "dre", "bo", "bf", "dfc", "diario", "previsto-realizado", "projecao-afo"];
 
-    function urlExportacao(sufixo) {
+    function urlExportacao(sufixo, download = false) {
       const url = new URL(`${API_BASE_URL}/exportacao/pacote-auditoria${sufixo}`);
       url.searchParams.set("exercicio", document.getElementById("expExercicio").value);
       url.searchParams.set("titularidade", document.getElementById("expTitular").value);
+      if (download) url.searchParams.set("download", "true");
       return url.toString();
     }
 
     function renderLinksExportacao() {
       document.getElementById("linksExportacao").innerHTML = `
         <div class="filters-row">
-          <a class="btn btn-primary" href="${urlExportacao("")}" target="_blank" rel="noopener">Baixar JSON</a>
-          <a class="btn btn-primary" href="${urlExportacao(".zip")}">Baixar ZIP (10 CSVs)</a>
+          <a class="btn btn-primary" href="${urlExportacao("", true)}" target="_blank" rel="noopener">Baixar JSON</a>
+          <a class="btn btn-primary" href="${urlExportacao(".zip")}" target="_blank" rel="noopener">Baixar ZIP (10 CSVs)</a>
         </div>
         <p class="page-subtitle" style="margin-top:12px">CSVs individuais:
-          ${ARQUIVOS_CSV.map(a => `<a href="${urlExportacao(`/${a}.csv`)}">${a}.csv</a>`).join(" · ")}</p>`;
+          ${ARQUIVOS_CSV.map(a => `<a href="${urlExportacao(`/${a}.csv`)}" target="_blank" rel="noopener">${a}.csv</a>`).join(" · ")}</p>`;
     }
 
-    document.getElementById("expExercicio").addEventListener("change", renderLinksExportacao);
+    // "input" refaz os links a cada tecla: o clique logo depois de digitar o ano já usa o ano novo
+    document.getElementById("expExercicio").addEventListener("input", renderLinksExportacao);
     document.getElementById("expTitular").addEventListener("change", renderLinksExportacao);
     renderLinksExportacao();
 
