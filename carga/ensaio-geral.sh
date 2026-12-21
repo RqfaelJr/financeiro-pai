@@ -76,9 +76,17 @@ curl -s "$API/orcamento/teto-variavel?data=2027-01-16" | jq -c '{mes: .mes | {te
 echo "== Relatórios de janeiro =="
 curl -s "$API/relatorios/balancete?inicio=2027-01-01&fim=2027-01-31" | jq -c '{totalDebitos, totalCreditos} + (.linhas // .contas // [] | map(select(.codigo=="1.1.3.01" or .codigo=="1.1.1.01")) | {transitoria_e_banco: map({codigo, saldoFinal})})'
 for t in CONSOLIDADO RAFAEL MARISA COMUM; do bp 2027-01-31 $t; done
-curl -s "$API/relatorios/dre?periodicidade=MES&ano=2027&periodo=1" | jq -c '{totalVpa, totalVpd, resultado} // .' | head -c 300; echo
-curl -s "$API/painel/radar?data=2027-01-20" | jq -c '.meses // . | map({mes, saldoFinal, semaforo})? // .' | head -c 400; echo
+curl -s "$API/relatorios/dre?periodicidade=MES&ano=2027&periodo=1" | jq -c '{dre: {totalReceitas, totalDespesas, resultado}}'
+curl -s "$API/painel/radar?data=2027-01-20" | jq -c '{radar: {semaforo, deficitTrimestral, meses: [.meses[] | {mes, saldoFinal}]}}'
 curl -s "$API/contratos/avalanche" | jq -c '.ativos // . | .[0:3] | map({credor, taxaMensal, saldoAtual})? // .' | head -c 300; echo
+
+for c in 1.1.1.01 1.1.3.01; do
+  curl -s "$API/relatorios/razao?conta=$c&inicio=2027-01-01&fim=2027-01-31" | jq -c '{razao: .codigo, lancamentos: (.linhas | length), saldoFinal}'
+done
+echo "== Selos do exercício (pacote de auditoria) =="
+for t in CONSOLIDADO RAFAEL MARISA COMUM; do
+  curl -s "$API/exportacao/pacote-auditoria?exercicio=2027&titularidade=$t" | jq -r --arg t "$t" '"\($t): " + (.validacoes | map("\(.relatorio)=\(.ok)") | join(" "))'
+done
 
 echo "== Fechamento de janeiro =="
 show req POST /periodos/2027-01/fechar

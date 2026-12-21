@@ -48,5 +48,5 @@ INPC, que o sistema não modela: ajustar o saldo pelo extrato quando houver dife
 
 `carga/ensaio-geral.sh` zera o banco (`docker compose down -v`), importa este pacote, confere o BP de abertura nas quatro
 visões, simula janeiro/2027 (folha pela transitória 1.1.3.01, parcelas em folha e em conta, despesas, teto variável) e
-fecha e reabre o mês. Com `PLANILHA=<planilha baixada em .xlsx>` importa também o orçamento da aba 6. Recusa rodar com o
+fecha e reabre o mês. Também confere o Razão de 1.1.1.01 e 1.1.3.01 e os selos do pacote de auditoria (balancete, BP, BO, BF, DFC) nas quatro visões. Com `PLANILHA=<planilha baixada em .xlsx>` importa também o orçamento da aba 6. Recusa rodar com o
 banco já carregado, salvo com `CONFIRMAR_RESET=1`: **não usar depois da carga real**.

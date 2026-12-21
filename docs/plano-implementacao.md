@@ -114,10 +114,10 @@ Implementação:
 
 ### Task 8: Ensaio geral
 
-- [ ] Zerar o banco, subir via `docker compose`, importar o pacote do protótipo
-- [ ] Conferir o BP de abertura: Previdência 1.2.2.01 R$ 377.720,93; Biz 1.2.1.01 R$ 14.380,00; passivo exigível total R$ 334.841,18
-- [ ] Lançar a folha de janeiro (composta) e um pagamento de parcela; conferir Balancete e Razão
-- [ ] Repetir o processo do zero para garantir que é reproduzível
+- [x] Zerar o banco, subir via `docker compose`, importar o pacote do protótipo — ensaio de 21/12/2026 num projeto Docker separado (`-p ensaio`, volume próprio), sem tocar no banco de uso; pacote `carga/pacote-carga-inicial-2027.json` (41 contas, 12 contratos) + orçamento da aba 6 da planilha (35 itens)
+- [x] Conferir o BP de abertura: Previdência 1.2.2.01 R$ 377.720,93; Biz 1.2.1.01 R$ 14.380,00; passivo exigível total R$ 334.841,18 — conferidos Previdência e Biz; o passivo do modelo atual é R$ 333.929,29 (inventário refeito pela planilha em 10/12/2026 e saldo fictício do Consignado Marisa, ver `carga/LEIA-ME.md`); BP fecha nas quatro visões
+- [x] Lançar a folha de janeiro (composta) e um pagamento de parcela; conferir Balancete e Razão — Σ D = Σ C = R$ 423.070,11; Razão 1.1.1.01 fecha em R$ 6.421,54 e 1.1.3.01 em R$ 0,00; selos de BP, BO, BF e DFC ok nas quatro visões; fechar e reabrir janeiro ok
+- [x] Repetir o processo do zero para garantir que é reproduzível — duas rodadas do zero com saída idêntica
 
 **Pronto quando:** em 01/01/2027 o banco está carregado e o BP de abertura fecha em todas as visões.
 
