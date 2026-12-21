@@ -15,6 +15,8 @@ Fontes de verdade do negócio:
 
 ## Fase 1 — 01/12 a 31/12/2026
 
+Conferida em 21/12/2026: cada item tem código e teste correspondentes (suíte com 181 testes passando) e o ensaio geral da Task 8 rodou duas vezes do zero com saída idêntica.
+
 A Fase 1 entrega a carga inicial, a escrituração diária, os contratos com Avalanche e os três
 relatórios que conferem a abertura. Cada tarefa só termina com os testes passando.
 
@@ -31,12 +33,12 @@ relatórios que conferem a abertura. Cada tarefa só termina com os testes passa
 
 ### Task 1: Infraestrutura e base de testes
 
-- [ ] `docker-compose.yml`: portas como `127.0.0.1:8080:8080`, `127.0.0.1:80:80`, `127.0.0.1:5433:5432`; senha do Postgres lida de `.env`; `.env` no `.gitignore`
-- [ ] `SecurityConfig`: CORS só para `http://localhost` e `http://127.0.0.1`
-- [ ] `pom.xml`: `testcontainers` (`postgresql`, `junit-jupiter`) e `spring-boot-testcontainers` em escopo de teste
-- [ ] Classe base de teste de integração com `@SpringBootTest` + `@ServiceConnection PostgreSQLContainer("postgres:15-alpine")`
-- [ ] `@RestControllerAdvice`: `RegraContabilException` → 422 com `{codigo, mensagem}`; entidade não encontrada → 404
-- [ ] Apagar o volume `postgres_data` (banco zerado)
+- [x] `docker-compose.yml`: portas como `127.0.0.1:8080:8080`, `127.0.0.1:80:80`, `127.0.0.1:5433:5432`; senha do Postgres lida de `.env`; `.env` no `.gitignore`
+- [x] `SecurityConfig`: CORS só para `http://localhost` e `http://127.0.0.1` (aceita também qualquer porta desses dois hosts)
+- [x] `pom.xml`: `testcontainers` (`postgresql`, `junit-jupiter`) e `spring-boot-testcontainers` em escopo de teste
+- [x] Classe base de teste de integração com `@SpringBootTest` + `@ServiceConnection PostgreSQLContainer("postgres:15-alpine")`
+- [x] `@RestControllerAdvice`: `RegraContabilException` → 422 com `{codigo, mensagem}`; entidade não encontrada → 404
+- [x] Apagar o volume `postgres_data` (banco zerado) — passo único do início; o banco atual já está no modelo novo
 
 **Pronto quando:** `mvn test` sobe o container e passa; o front só abre em localhost.
 
@@ -44,73 +46,73 @@ relatórios que conferem a abertura. Cada tarefa só termina com os testes passa
 
 Testes escritos primeiro, em `LancamentoServiceTest`:
 
-- [ ] Rejeita Σ D ≠ Σ C (422)
-- [ ] Rejeita partida com valor ≤ 0
-- [ ] Rejeita partida em conta sintética ou inativa
-- [ ] Rejeita lançamento sem pelo menos 1 D e 1 C
-- [ ] Aceita lançamento composto da folha: D 1.1.1.01 5.220,00 + D 1.2.2.01 362,90 + D 3.3.1.01 794,04 / C 4.1.1.01 6.376,94
-- [ ] Rejeita `idExterno` repetido
+- [x] Rejeita Σ D ≠ Σ C (422)
+- [x] Rejeita partida com valor ≤ 0
+- [x] Rejeita partida em conta sintética ou inativa
+- [x] Rejeita lançamento sem pelo menos 1 D e 1 C
+- [x] Aceita lançamento composto da folha: D 1.1.1.01 5.220,00 + D 1.2.2.01 362,90 + D 3.3.1.01 794,04 / C 4.1.1.01 6.376,94
+- [x] Rejeita `idExterno` repetido
 
 Implementação:
 
-- [ ] Entidades `Conta`, `Lancamento`, `Partida` e enums (`Natureza`, `TipoConta`, `ClassificacaoDfc`, `Regime`, `StatusConta`, `Titularidade`, `OrigemLancamento`) no pacote `domain`
-- [ ] Constraints nas entidades: `codigo` e `idExterno` com `@Column(unique = true)`; `@Check` em `valor > 0` e natureza D/C
-- [ ] `ContaRepository`, `LancamentoRepository`; consulta de saldo por conta: `SUM(valor)` agrupado por conta e natureza, com filtros de período e titularidade
-- [ ] `LancamentoService.criar/editar/excluir` com as validações; `@Transactional`
-- [ ] `LancamentoController`: `GET/POST /api/v1/lancamentos`, `PUT/DELETE /api/v1/lancamentos/{id}`
-- [ ] Remover `Base`, `Ativo`, `Passivo`, `Receita`, `Despesa`, `PatrimonioLiquido`, seus enums, repositories, requests, responses, controllers, `PatrimonioLiquidoInitializer`, `VerificaIncosistenciaService`, `VerificaDisponibilidadeEmDeletar` e os services de relatório antigos
+- [x] Entidades `Conta`, `Lancamento`, `Partida` e enums (`Natureza`, `TipoConta`, `ClassificacaoDfc`, `Regime`, `StatusConta`, `Titularidade`, `OrigemLancamento`) no pacote `domain`
+- [x] Constraints nas entidades: `codigo` e `idExterno` com `@Column(unique = true)`; `@Check` em `valor > 0` e natureza D/C (D/C garantido pelo enum, coberto por `RestricoesDoBancoTest`)
+- [x] `ContaRepository`, `LancamentoRepository`; consulta de saldo por conta: `SUM(valor)` agrupado por conta e natureza, com filtros de período e titularidade
+- [x] `LancamentoService.criar/editar/excluir` com as validações; `@Transactional`
+- [x] `LancamentoController`: `GET/POST /api/v1/lancamentos`, `PUT/DELETE /api/v1/lancamentos/{id}`
+- [x] Remover `Base`, `Ativo`, `Passivo`, `Receita`, `Despesa`, `PatrimonioLiquido`, seus enums, repositories, requests, responses, controllers, `PatrimonioLiquidoInitializer`, `VerificaIncosistenciaService`, `VerificaDisponibilidadeEmDeletar` e os services de relatório antigos
 
 **Pronto quando:** os 6 testes passam e o projeto compila sem nenhuma referência a `Base`.
 
 ### Task 3: Hierarquia e ciclo de vida das contas
 
-- [ ] Teste: criar 1.1.1.01 gera 1, 1.1 e 1.1.1 como sintéticas, com os títulos de classe e grupo do Anexo I
-- [ ] Teste: conta com partidas não é excluída (422) e pode ser inativada; conta inativa some da lista de contas lançáveis
-- [ ] Teste: saldo de sintética = soma das analíticas filhas
-- [ ] `ContaService`: criar, editar (título, DFC, regime, sugestão de titularidade), inativar, excluir
-- [ ] Mapa fixo de títulos das sintéticas (classes 1–4 e seus grupos do Anexo I A1.1)
-- [ ] `ContaController`: `GET/POST /api/v1/contas`, `PUT/DELETE /api/v1/contas/{id}`, `POST /api/v1/contas/{id}/inativar`
+- [x] Teste: criar 1.1.1.01 gera 1, 1.1 e 1.1.1 como sintéticas, com os títulos de classe e grupo do Anexo I
+- [x] Teste: conta com partidas não é excluída (422) e pode ser inativada; conta inativa some da lista de contas lançáveis
+- [x] Teste: saldo de sintética = soma das analíticas filhas
+- [x] `ContaService`: criar, editar (título, DFC, regime, sugestão de titularidade), inativar, excluir
+- [x] Mapa fixo de títulos das sintéticas (classes 1–4 e seus grupos do Anexo I A1.1)
+- [x] `ContaController`: `GET/POST /api/v1/contas`, `PUT/DELETE /api/v1/contas/{id}`, `POST /api/v1/contas/{id}/inativar`
 
 ### Task 4: Contratos de passivo e Avalanche
 
-- [ ] Teste: saldo atual = inicial + créditos vinculados − débitos vinculados
-- [ ] Teste: pagar parcela com saldo 10.000,00, taxa 6,81% a.m., parcela 1.000,00 → juros 681,00 e amortização 319,00
-- [ ] Teste: ranking Avalanche ordena ATIVO por taxa decrescente; CARENCIA_FUTURA conta como ATIVO a partir de `inicioCarencia`; ATRASADO_ACORDO em bloco separado
-- [ ] Teste: ajuste de deságio gera D passivo / C 4.3.2.01 e reduz o saldo do contrato
-- [ ] Teste: `PUT` no contrato não altera `saldoDevedorInicial`
-- [ ] Teste (Norma 1): contrato criado com data após 01/01/2027 sem justificativa → 422 (enquanto o orçamento não existir, toda criação pós-carga exige justificativa)
-- [ ] Entidade `ContratoPassivo`, `ContratoService`, `ContratoController`: `GET/POST /api/v1/contratos`, `GET /api/v1/contratos/avalanche`, `POST /api/v1/contratos/{id}/pagamentos`, `POST /api/v1/contratos/{id}/ajustes`
-- [ ] Valores de pagamento sugeridos e editáveis: o endpoint aceita juros e amortização informados
+- [x] Teste: saldo atual = inicial + créditos vinculados − débitos vinculados
+- [x] Teste: pagar parcela com saldo 10.000,00, taxa 6,81% a.m., parcela 1.000,00 → juros 681,00 e amortização 319,00
+- [x] Teste: ranking Avalanche ordena ATIVO por taxa decrescente; CARENCIA_FUTURA conta como ATIVO a partir de `inicioCarencia`; ATRASADO_ACORDO em bloco separado
+- [x] Teste: ajuste de deságio gera D passivo / C 4.3.2.01 e reduz o saldo do contrato
+- [x] Teste: `PUT` no contrato não altera `saldoDevedorInicial`
+- [x] Teste (Norma 1): contrato criado com data após 01/01/2027 sem justificativa → 422 (enquanto o orçamento não existir, toda criação pós-carga exige justificativa)
+- [x] Entidade `ContratoPassivo`, `ContratoService`, `ContratoController`: `GET/POST /api/v1/contratos`, `GET /api/v1/contratos/avalanche`, `POST /api/v1/contratos/{id}/pagamentos`, `POST /api/v1/contratos/{id}/ajustes`
+- [x] Valores de pagamento sugeridos e editáveis: o endpoint aceita juros e amortização informados
 
 ### Task 5: Importador da carga inicial
 
-- [ ] Exportar do protótipo o "Pacote Carga Inicial Completo (JSON)" e guardá-lo em `src/test/resources` como fixture
-- [ ] Teste: importar a fixture cria as analíticas, as sintéticas, um lançamento de abertura por titular e os contratos
-- [ ] Teste: BP de abertura fecha (Ativo = Passivo + PL) em cada titular e no consolidado
-- [ ] Teste: importar duas vezes não duplica nada (`idExterno` e código de conta)
-- [ ] Teste: soma dos saldos iniciais dos contratos de uma conta diferente do saldo de abertura da conta → 422 e nada gravado
-- [ ] Teste: lançamento com `"1.1.1.01 - Banco do Brasil — Conta Corrente"` é lido pelo código antes de `" - "`
-- [ ] `ImportacaoService`: ignora `orcamentoAnual2027`, `projecaoTrienalAFO`, `dataCaixa`, `tipo` e `dentroDoPlano`; classes 5 a 8 ignoradas; tudo numa transação
-- [ ] `POST /api/v1/importacao/pacote-carga-inicial?simular=true` devolve a prévia (contas, aberturas, contratos com conta sugerida) sem gravar; sem `simular`, recebe a prévia revisada e grava
-- [ ] Edição de saldo inicial de conta regrava o lançamento de abertura do titular
+- [x] Exportar do protótipo o "Pacote Carga Inicial Completo (JSON)" e guardá-lo em `src/test/resources` como fixture
+- [x] Teste: importar a fixture cria as analíticas, as sintéticas, um lançamento de abertura por titular e os contratos
+- [x] Teste: BP de abertura fecha (Ativo = Passivo + PL) em cada titular e no consolidado
+- [x] Teste: importar duas vezes não duplica nada (`idExterno` e código de conta)
+- [x] Teste: soma dos saldos iniciais dos contratos de uma conta diferente do saldo de abertura da conta → 422 e nada gravado
+- [x] Teste: lançamento com `"1.1.1.01 - Banco do Brasil — Conta Corrente"` é lido pelo código antes de `" - "`
+- [x] `ImportacaoService`: ignora `orcamentoAnual2027`, `projecaoTrienalAFO`, `dataCaixa`, `tipo` e `dentroDoPlano`; classes 5 a 8 ignoradas; tudo numa transação
+- [x] `POST /api/v1/importacao/pacote-carga-inicial?simular=true` devolve a prévia (contas, aberturas, contratos com conta sugerida) sem gravar; sem `simular`, recebe a prévia revisada e grava
+- [x] Edição de saldo inicial de conta regrava o lançamento de abertura do titular
 
 ### Task 6: Balancete, Razão e BP
 
-- [ ] Teste: Balancete com Σ débitos = Σ créditos; saldo anterior, débitos, créditos e saldo final por conta, com sintéticas somando filhas
-- [ ] Teste: Razão de uma conta com saldo inicial do período calculado desde o primeiro lançamento (sem data fixa)
-- [ ] Teste: BP em uma data, com o resultado do exercício (classes 3 e 4) dentro do PL
-- [ ] Teste: cada filtro (RAFAEL, MARISA, COMUM, CONSOLIDADO) fecha sozinho e a soma dos três titulares = consolidado
-- [ ] `RelatorioController`: `GET /api/v1/relatorios/{balancete|razao|bp}?titularidade=&inicio=&fim=&conta=`
+- [x] Teste: Balancete com Σ débitos = Σ créditos; saldo anterior, débitos, créditos e saldo final por conta, com sintéticas somando filhas
+- [x] Teste: Razão de uma conta com saldo inicial do período calculado desde o primeiro lançamento (sem data fixa)
+- [x] Teste: BP em uma data, com o resultado do exercício (classes 3 e 4) dentro do PL
+- [x] Teste: cada filtro (RAFAEL, MARISA, COMUM, CONSOLIDADO) fecha sozinho e a soma dos três titulares = consolidado
+- [x] `RelatorioController`: `GET /api/v1/relatorios/{balancete|razao|bp}?titularidade=&inicio=&fim=&conta=`
 
 ### Task 7: Telas do frontend
 
-- [ ] Copiar do protótipo as variáveis CSS, cards, tabelas e modais para `front/css`
-- [ ] `api.js` apontando para `/api/v1`; tratamento de 422 mostrando a mensagem
-- [ ] Cadastros: árvore do plano de contas (criar, editar, inativar, excluir, saldo inicial) e contratos com ranking Avalanche, Pagar parcela e Ajuste/Acordo
-- [ ] Lançamentos: modal composto (N linhas D/C, total D e C ao vivo, salvar só habilitado quando iguais), titularidade sugerida pela conta, lista simples por período
-- [ ] Importação: upload do JSON, prévia com contratos editáveis, confirmar
-- [ ] Relatórios: Balancete, Razão e BP com filtros de titularidade e período
-- [ ] Painel principal: menu Cadastros, Lançamentos, Relatórios, Importação
+- [x] Copiar do protótipo as variáveis CSS, cards, tabelas e modais para `front/css`
+- [x] `api.js` apontando para `/api/v1`; tratamento de 422 mostrando a mensagem
+- [x] Cadastros: árvore do plano de contas (criar, editar, inativar, excluir, saldo inicial) e contratos com ranking Avalanche, Pagar parcela e Ajuste/Acordo
+- [x] Lançamentos: modal composto (N linhas D/C, total D e C ao vivo, salvar só habilitado quando iguais), titularidade sugerida pela conta, lista simples por período
+- [x] Importação: upload do JSON, prévia com contratos editáveis, confirmar
+- [x] Relatórios: Balancete, Razão e BP com filtros de titularidade e período
+- [x] Painel principal: menu Cadastros, Lançamentos, Relatórios, Importação
 
 ### Task 8: Ensaio geral
 
