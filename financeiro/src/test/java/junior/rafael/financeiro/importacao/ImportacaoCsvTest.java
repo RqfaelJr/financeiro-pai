@@ -67,6 +67,25 @@ class ImportacaoCsvTest {
     }
 
     @Test
+    void inventarioAceitaInicioDaCarenciaNoFormatoBrasileiroERecusaDataIlegivel() {
+        importacaoService.importarCsv(TipoCsv.PLANO_CONTAS, PLANO, false);
+
+        importacaoService.importarCsv(TipoCsv.INVENTARIO_PASSIVOS, INVENTARIO.replace(";2027-01;", ";01/05/2027;"), false);
+        assertThat(contratoRepository.findByIdExterno("DIV-01").orElseThrow().getInicioCarencia())
+                .isEqualTo(LocalDate.of(2027, 5, 1));
+
+        String mesAno = INVENTARIO.replace("DIV-01", "DIV-02").replace(";2027-01;", ";06/2027;");
+        importacaoService.importarCsv(TipoCsv.INVENTARIO_PASSIVOS, mesAno, false);
+        assertThat(contratoRepository.findByIdExterno("DIV-02").orElseThrow().getInicioCarencia())
+                .isEqualTo(LocalDate.of(2027, 6, 1));
+
+        String ilegivel = INVENTARIO.replace("DIV-01", "DIV-03").replace(";2027-01;", ";maio;");
+        assertThatThrownBy(() -> importacaoService.importarCsv(TipoCsv.INVENTARIO_PASSIVOS, ilegivel, false))
+                .isInstanceOf(RegraContabilException.class)
+                .hasMessageContaining("inicioCarencia");
+    }
+
+    @Test
     void inventarioDePassivosCriaContratosQueEntramNaAbertura() {
         importacaoService.importarCsv(TipoCsv.PLANO_CONTAS, PLANO, false);
 

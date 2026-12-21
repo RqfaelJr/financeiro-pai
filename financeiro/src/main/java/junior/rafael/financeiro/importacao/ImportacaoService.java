@@ -297,11 +297,24 @@ public class ImportacaoService {
                 : AberturaService.DATA_ABERTURA;
     }
 
+    /** Início da carência: AAAA-MM, AAAA-MM-DD, MM/AAAA ou DD/MM/AAAA. */
     private static LocalDate mes(String texto) {
         if (texto == null || texto.isBlank()) {
             return null;
         }
-        return LocalDate.parse(texto.length() == 7 ? texto + "-01" : texto);
+        String t = texto.trim();
+        try {
+            if (t.contains("/")) {
+                String[] p = t.split("/");
+                return p.length == 2
+                        ? LocalDate.of(Integer.parseInt(p[1]), Integer.parseInt(p[0]), 1)
+                        : LocalDate.of(Integer.parseInt(p[2]), Integer.parseInt(p[1]), Integer.parseInt(p[0]));
+            }
+            return LocalDate.parse(t.length() == 7 ? t + "-01" : t);
+        } catch (RuntimeException e) {
+            throw new RegraContabilException("CSV_INVALIDO", "inicioCarencia ilegível: \"" + texto
+                    + "\" (use AAAA-MM, MM/AAAA ou DD/MM/AAAA)");
+        }
     }
 
     private static ClassificacaoDfc dfc(String texto) {
