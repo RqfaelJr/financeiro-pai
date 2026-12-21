@@ -146,6 +146,34 @@ class DfcTest {
     }
 
     @Test
+    void estornoDeParcelaEmOutroMesSaiDosJurosEDaAmortizacao() {
+        lancamentoService.estornar(pagamentoCdc.getId(), new EstornoRequest(FEV, "Pago em duplicidade"));
+
+        DfcResponse d = dfcService.dfc(Periodicidade.MES, 2027, 2, Titularidade.RAFAEL);
+
+        assertLinha(d.operacionais(), "2.3", "-100.00");
+        assertLinha(d.financiamento(), "6.1", "-200.00");
+        assertLinha(d.financiamento(), "6.2", "-50.00");
+        assertThat(d.conciliado()).isTrue();
+    }
+
+    @Test
+    void parcelaDeCartaoVaiParaDespesaOperacional() {
+        ContratoPassivo compra = contratoService.criar(new ContratoRequest("Compra parcelada", null, cartao.getId(),
+                Titularidade.RAFAEL, null, new BigDecimal("1200.00"), new BigDecimal("200.00"), 6, BigDecimal.ZERO,
+                JAN.withDayOfMonth(1), StatusContrato.ATIVO, JAN.withDayOfMonth(1), null, null, false));
+        contratoService.pagarParcela(compra.getId(), new PagamentoParcelaRequest(FEV, banco.getId(), BigDecimal.ZERO,
+                new BigDecimal("200.00")));
+
+        DfcResponse d = dfcService.dfc(Periodicidade.MES, 2027, 2, Titularidade.RAFAEL);
+
+        assertLinha(d.operacionais(), "2.2", "200.00");
+        assertLinha(d.financiamento(), "6.1", "0");
+        assertLinha(d.financiamento(), "6.2", "0");
+        assertThat(d.conciliado()).isTrue();
+    }
+
+    @Test
     void jurosMaioresQueAParcelaMandamAmortizacaoParaExtraordinaria() {
         contratoService.pagarParcela(cdc.getId(), new PagamentoParcelaRequest(FEV, banco.getId(),
                 new BigDecimal("350.00"), new BigDecimal("10.00")));
