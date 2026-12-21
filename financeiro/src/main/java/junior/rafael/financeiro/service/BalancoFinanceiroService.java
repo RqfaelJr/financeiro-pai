@@ -1,10 +1,7 @@
 package junior.rafael.financeiro.service;
 
-import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
-import junior.rafael.financeiro.domain.lancamento.Partida;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
-import junior.rafael.financeiro.repository.PartidaRepository;
 import junior.rafael.financeiro.response.BfResponse;
 import junior.rafael.financeiro.response.BfResponse.LinhaBf;
 import junior.rafael.financeiro.service.RelatorioService.Periodicidade;
@@ -13,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -26,15 +22,14 @@ import static junior.rafael.financeiro.service.BalancoOrcamentarioService.titula
 
 /**
  * Balanço Financeiro (Manual 2.2.1 e 5.4; aba BF_Balanco_Financeiro): ingressos × dispêndios do caixa (1.1.1.x).
- * O efeito de cada lançamento no caixa é rateado entre as partidas do outro lado e classificado pela conta de
- * contrapartida; pagamento de parcela vai inteiro para amortização, como no BO.
+ * O efeito de cada lançamento no caixa é rateado entre as partidas do outro lado ({@link MovimentosDeCaixa}) e
+ * classificado pela conta de contrapartida; pagamento de parcela vai inteiro para amortização, como no BO.
  */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class BalancoFinanceiroService {
 
-    private static final String CAIXA = "1.1.1.";
     private static final String SALDO_ANTERIOR = "4";
     private static final String SALDO_SEGUINTE = "8";
 
@@ -66,7 +61,7 @@ public class BalancoFinanceiroService {
     /** Linhas que crescem com entrada de caixa; as demais crescem com saída. */
     private static final Set<String> LINHAS_DE_INGRESSO = Set.of("1.1.1", "1.1.2", "1.1.3", "1.2.1", "1.2.2", "2", "3");
 
-    private final PartidaRepository partidaRepository;
+    private final MovimentosDeCaixa movimentosDeCaixa;
 
     public BfResponse bf(Periodicidade periodicidade, int ano, Integer periodo, Titularidade titularidade) {
         PeriodoRelatorio atual = PeriodoRelatorio.de(periodicidade, ano, periodo);
@@ -98,61 +93,26 @@ public class BalancoFinanceiroService {
     private Map<String, BigDecimal> fluxos(PeriodoRelatorio p, Titularidade titular) {
         List<Titularidade> titulares = titularidades(titular);
         Map<String, BigDecimal> valores = new HashMap<>();
-        valores.put(SALDO_ANTERIOR, partidaRepository.caixaNoInicio(p.inicio(), p.fim(), titulares, OrigemLancamento.ABERTURA, Natureza.D));
+        valores.put(SALDO_ANTERIOR, movimentosDeCaixa.saldoInicial(p, titulares));
         // Saldo final pela soma das partidas, não pelo fluxo: assim o EQUILIBRADO confere o rateio
-        valores.put(SALDO_SEGUINTE, partidaRepository.caixaAte(p.fim(), titulares, Natureza.D));
+        valores.put(SALDO_SEGUINTE, movimentosDeCaixa.saldoFinal(p, titulares));
 
-        for (LancamentoDoPeriodo l : LancamentoDoPeriodo.agrupar(partidaRepository.doPeriodo(p.inicio(), p.fim(), titulares))) {
-            if (l.origemEfetiva() == OrigemLancamento.ABERTURA && !l.estorno()) {
-                continue;
-            }
-            BigDecimal efeito = BigDecimal.ZERO; // débitos − créditos no caixa
-            for (Partida partida : l.partidas()) {
-                if (partida.getConta().getCodigo().startsWith(CAIXA)) {
-                    efeito = efeito.add(partida.getNatureza() == Natureza.D ? partida.getValor() : partida.getValor().negate());
-                }
-            }
-            if (efeito.signum() == 0) {
-                continue; // não mexe no caixa ou é transferência entre contas do caixa
-            }
-            boolean entrada = efeito.signum() > 0;
-            if (l.origemEfetiva() == OrigemLancamento.PAGAMENTO_PARCELA) {
-                BigDecimal[] partes = LancamentoDoPeriodo.dividirParcela(efeito.negate(), l.contrato());
+        for (MovimentosDeCaixa.Movimento m : movimentosDeCaixa.doPeriodo(p, titulares)) {
+            if (m.lancamento().origemEfetiva() == OrigemLancamento.PAGAMENTO_PARCELA) {
+                BigDecimal[] partes = LancamentoDoPeriodo.dividirParcela(m.efeito().negate(), m.lancamento().contrato());
                 somar(valores, "5.2.1", partes[0]);
                 somar(valores, "5.2.2", partes[1]);
                 continue;
             }
-            ratear(l, efeito.abs(), entrada, valores);
+            for (MovimentosDeCaixa.Parte parte : m.partes()) {
+                String linha = parte.contrapartida() == null
+                        ? (parte.valor().signum() > 0 ? "3" : "7")
+                        : linha(parte.contrapartida().getConta().getCodigo(), parte.entradaOriginal());
+                // O valor entra positivo quando o caixa anda no sentido da linha
+                somar(valores, linha, LINHAS_DE_INGRESSO.contains(linha) ? parte.valor() : parte.valor().negate());
+            }
         }
         return valores;
-    }
-
-    /**
-     * Rateia o efeito no caixa entre as partidas do outro lado que não são caixa, na proporção dos valores (o resto
-     * do arredondamento vai para a última). A linha sai da contrapartida no sentido original (o estorno usa o do
-     * estornado) e o valor entra positivo quando o caixa anda no sentido da linha.
-     */
-    private static void ratear(LancamentoDoPeriodo l, BigDecimal efeito, boolean entrada, Map<String, BigDecimal> valores) {
-        Natureza outroLado = entrada ? Natureza.C : Natureza.D;
-        List<Partida> contrapartidas = l.partidas().stream()
-                .filter(p -> p.getNatureza() == outroLado && !p.getConta().getCodigo().startsWith(CAIXA))
-                .toList();
-        if (contrapartidas.isEmpty()) {
-            somar(valores, entrada ? "3" : "7", efeito);
-            return;
-        }
-        boolean entradaOriginal = l.estorno() != entrada;
-        BigDecimal base = contrapartidas.stream().map(Partida::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal restante = efeito;
-        for (int i = 0; i < contrapartidas.size(); i++) {
-            Partida p = contrapartidas.get(i);
-            BigDecimal parte = i == contrapartidas.size() - 1 ? restante
-                    : efeito.multiply(p.getValor()).divide(base, 2, RoundingMode.HALF_EVEN);
-            restante = restante.subtract(parte);
-            String linha = linha(p.getConta().getCodigo(), entradaOriginal);
-            boolean noSentido = LINHAS_DE_INGRESSO.contains(linha) == entrada;
-            somar(valores, linha, noSentido ? parte : parte.negate());
-        }
     }
 
     /** Linha do BF pela conta de contrapartida e pelo sentido original do caixa. */
