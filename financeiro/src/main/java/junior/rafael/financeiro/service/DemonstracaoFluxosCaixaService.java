@@ -143,9 +143,15 @@ public class DemonstracaoFluxosCaixaService {
             return OUTROS;
         }
         return switch (dfc) {
-            case OPERACIONAL -> entrada
-                    ? (codigo.startsWith("4.1.") || codigo.startsWith("1.1.3.") ? "1.1" : codigo.startsWith("4.3.") ? "1.2" : "1.3")
-                    : (codigo.startsWith("3.2.1.") ? "2.1" : codigo.startsWith("3.6.2.") ? "2.3" : "2.2");
+            // Receita e despesa ficam na sua linha nos dois sentidos (devolução creditada em despesa reduz o
+            // desembolso); só as contas fora do resultado (ex.: fatura do cartão) seguem o sentido do caixa
+            case OPERACIONAL -> codigo.startsWith("4.1.") || codigo.startsWith("1.1.3.") ? "1.1"
+                    : codigo.startsWith("4.3.") ? "1.2"
+                    : codigo.startsWith("4.") ? "1.3"
+                    : codigo.startsWith("3.2.1.") ? "2.1"
+                    : codigo.startsWith("3.6.2.") ? "2.3"
+                    : codigo.startsWith("3.") ? "2.2"
+                    : entrada ? "1.3" : "2.2";
             case INVESTIMENTO -> entrada ? "3.1" : "4.1";
             case FINANCIAMENTO -> entrada ? "5.1" : "6.2";
             case NAO_SE_APLICA -> OUTROS;

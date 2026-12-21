@@ -175,6 +175,19 @@ class DfcTest {
     }
 
     @Test
+    void devolucaoCreditadaEmDespesaReduzODesembolsoEEstornoDeSalarioReduzOIngresso() {
+        lancar(FEV, Titularidade.RAFAEL, p(banco, Natureza.D, "50.00"), p(plano, Natureza.C, "50.00"));
+        lancar(FEV, Titularidade.RAFAEL, p(salario, Natureza.D, "30.00"), p(banco, Natureza.C, "30.00"));
+
+        DfcResponse d = dfcService.dfc(Periodicidade.MES, 2027, 2, Titularidade.RAFAEL);
+
+        assertLinha(d.operacionais(), "2.2", "-50.00");
+        assertLinha(d.operacionais(), "1.3", "0");
+        assertLinha(d.operacionais(), "1.1", "-30.00");
+        assertThat(d.conciliado()).isTrue();
+    }
+
+    @Test
     void consolidadoSomaOsTitularesEConciliaEmCadaFiltro() {
         lancar(LocalDate.of(2027, 1, 6), Titularidade.MARISA, p(banco, Natureza.D, "2600.00"),
                 p(salarioMarisa, Natureza.C, "2600.00"));
