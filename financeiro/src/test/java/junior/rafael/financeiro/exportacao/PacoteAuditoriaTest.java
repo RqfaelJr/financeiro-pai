@@ -162,6 +162,13 @@ class PacoteAuditoriaTest {
     }
 
     @Test
+    void csvAvulsoEhIgualAoDoZipParaTodosOsArquivos() {
+        for (TabelaCsv t : service.tabelas(service.pacote(2027, null))) {
+            assertThat(service.tabela(t.nome(), 2027, null).orElseThrow().csv()).as(t.nome()).isEqualTo(t.csv());
+        }
+    }
+
+    @Test
     void jsonComDownloadVemComoAnexo() throws Exception {
         mvc.perform(get("/api/v1/exportacao/pacote-auditoria").param("exercicio", "2027").param("download", "true"))
                 .andExpect(status().isOk())

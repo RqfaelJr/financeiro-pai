@@ -58,6 +58,8 @@ class PrevistoRealizadoTest {
     @Autowired
     BalancoOrcamentarioService boService;
     @Autowired
+    jakarta.persistence.EntityManager entityManager;
+    @Autowired
     LancamentoService lancamentoService;
     @Autowired
     ContaService contaService;
@@ -186,11 +188,29 @@ class PrevistoRealizadoTest {
 
     @Test
     void realizadoBateComOBo() {
+        Conta cartao = conta("2.1.2.01", "Cartão Ourocard", null, Titularidade.COMUM);
         lancar(LocalDate.of(2027, 2, 3), Titularidade.RAFAEL, p(banco, Natureza.D, "5000.00"), p(emprestimos, Natureza.C, "5000.00"));
         lancar(LocalDate.of(2027, 2, 4), Titularidade.RAFAEL, p(banco, Natureza.D, "300.00"), p(previdencia, Natureza.C, "300.00"));
+        // Compra no cartão: o crédito no passivo não entra no caixa, então não é captação
+        lancar(LocalDate.of(2027, 2, 5), Titularidade.RAFAEL, p(plano, Natureza.D, "80.00"), p(cartao, Natureza.C, "80.00"));
+        lancar(LocalDate.of(2027, 2, 6), Titularidade.COMUM, p(plano, Natureza.D, "40.00"), p(banco, Natureza.C, "40.00"));
+        // Pagamento de parcela que perdeu o vínculo com o contrato (ex.: editado pela API)
+        Lancamento semContrato = contratoService.pagarParcela(cdc.getId(), new PagamentoParcelaRequest(LocalDate.of(2027, 3, 10),
+                banco.getId(), new BigDecimal("100.00"), new BigDecimal("200.00")));
+        entityManager.flush();
+        entityManager.createNativeQuery("update partida set contrato_id = null where lancamento_id = :id")
+                .setParameter("id", semContrato.getId()).executeUpdate();
+        entityManager.clear();
 
-        List<PrevistoRealizadoLinha> l = service.porContaEMes(2027, Titularidade.RAFAEL);
-        BoResponse bo = boService.bo(Periodicidade.ANO, 2027, null, Titularidade.RAFAEL);
+        for (Titularidade titular : java.util.Arrays.asList(Titularidade.RAFAEL, null)) {
+            conferirComOBo(service.porContaEMes(2027, titular), boService.bo(Periodicidade.ANO, 2027, null, titular));
+        }
+        assertThat(service.porContaEMes(2027, null)).filteredOn(x -> x.codigoConta().equals("2.1.2.01"))
+                .allMatch(x -> x.realizado().signum() == 0 && x.entradaCapital().signum() == 0);
+        assertMes(service.porContaEMes(2027, Titularidade.RAFAEL), "2.1.1.01", 3, "450.00", "300.00", "-150.00"); // só o CDC é pago em março
+    }
+
+    private static void conferirComOBo(List<PrevistoRealizadoLinha> l, BoResponse bo) {
 
         assertThat(soma(l, "4.", false)).isEqualByComparingTo(bo("1.1", bo).add(bo("1.2", bo)).add(bo("1.3", bo)));
         assertThat(soma(l, "3.", false)).isEqualByComparingTo(bo("3.1", bo).add(bo("3.2", bo)).add(bo("3.3", bo)));

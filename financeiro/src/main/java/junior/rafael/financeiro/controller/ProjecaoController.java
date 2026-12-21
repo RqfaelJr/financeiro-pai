@@ -17,12 +17,12 @@ public class ProjecaoController {
 
     @GetMapping("/premissas")
     public PremissaProjecaoResponse premissas(@RequestParam int exercicio) {
-        return projecaoService.premissas(exercicio);
+        return projecaoService.premissas(Parametros.exercicio(exercicio));
     }
 
     @PutMapping("/premissas")
     public PremissaProjecaoResponse salvarPremissas(@RequestParam int exercicio, @RequestBody PremissaProjecaoRequest request) {
-        return projecaoService.salvarPremissas(exercicio, request);
+        return projecaoService.salvarPremissas(Parametros.exercicio(exercicio), request);
     }
 
     /** titularidade vazia ou CONSOLIDADO = todos os titulares. */

@@ -13,7 +13,8 @@ pontos — vários confundem o uso (realizado negativo, erro 500, NEUTRO virando
 
 - **Previsto × realizado:** crédito em passivo com caixa (captação) e crédito em 1.2 com caixa (resgate) saem do
   `realizado` e vão para a coluna nova `entradaCapital`; `desvio` = realizado − previsto (sem a entrada de capital).
-  Pagamento de parcela sem contrato vinculado é ignorado, como no BO.
+  Pagamento de parcela sem contrato vinculado conta cheio na conta de passivo debitada (o BO também
+  conta a parcela inteira); `entradaCapital` é a última coluna do CSV.
 - **DFC — parcela de cartão:** no pagamento de parcela, a parte do passivo segue o `classificacaoDfc` da conta do
   contrato: FINANCIAMENTO → 6.1/6.2 (como hoje); OPERACIONAL (cartão 2.1.2.x) → 2.2. Juros seguem em 2.3.
 - **Parâmetros:** titularidade sem diferença de maiúsculas em todos os endpoints; desconhecida → 422

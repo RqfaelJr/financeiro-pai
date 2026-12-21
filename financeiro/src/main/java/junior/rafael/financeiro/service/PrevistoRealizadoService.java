@@ -67,8 +67,8 @@ public class PrevistoRealizadoService {
                 return;
             }
             for (int m = 0; m < MESES; m++) {
-                linhas.add(new PrevistoRealizadoLinha(codigo, c.titulo, m + 1, c.previsto[m], c.realizado[m], c.capital[m],
-                        c.realizado[m].subtract(c.previsto[m])));
+                linhas.add(new PrevistoRealizadoLinha(codigo, c.titulo, m + 1, c.previsto[m], c.realizado[m],
+                        c.realizado[m].subtract(c.previsto[m]), c.capital[m]));
             }
         });
         return linhas;
@@ -83,11 +83,15 @@ public class PrevistoRealizadoService {
             }
             int m = l.lancamento().getData().getMonthValue() - 1;
             if (l.origemEfetiva() == OrigemLancamento.PAGAMENTO_PARCELA) {
-                // Sem contrato vinculado não há conta de parcela: fica fora, como no BO
-                if (l.contrato() != null) {
-                    somar(contas, l.contrato().getConta(), m, l.totalDebitos().multiply(l.sinal()), false);
+                // Parcela cheia na conta do contrato; sem vínculo, na conta de passivo debitada (o BO conta a parcela
+                // inteira mesmo sem contrato)
+                Conta contaDaParcela = l.contrato() != null ? l.contrato().getConta() : l.partidas().stream()
+                        .filter(p -> p.getConta().isPassivoExigivel() && l.naturezaOriginal(p) == Natureza.D)
+                        .map(Partida::getConta).findFirst().orElse(null);
+                if (contaDaParcela != null) {
+                    somar(contas, contaDaParcela, m, l.totalDebitos().multiply(l.sinal()), false);
+                    continue;
                 }
-                continue;
             }
             boolean comCaixa = l.temConta("1.1.1.");
             boolean comPl = l.temConta("2.3.");

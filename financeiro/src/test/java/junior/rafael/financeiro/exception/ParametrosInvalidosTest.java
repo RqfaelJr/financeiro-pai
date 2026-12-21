@@ -48,6 +48,11 @@ class ParametrosInvalidosTest {
                 .andExpect(jsonPath("$.codigo").value("EXERCICIO_INVALIDO"));
         mvc.perform(get("/api/v1/exportacao/pacote-auditoria/bo.csv").param("exercicio", "99999"))
                 .andExpect(status().isUnprocessableEntity());
+        mvc.perform(get("/api/v1/projecao/premissas").param("exercicio", "99999"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(put("/api/v1/projecao/premissas").param("exercicio", "0").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"taxaReceitas\":0.045,\"taxaDespesas\":0.045,\"amortizacaoExtraAnual\":0}"))
+                .andExpect(status().isUnprocessableEntity());
         mvc.perform(get("/api/v1/projecao/trienal").param("exercicio", "99999"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.codigo").value("EXERCICIO_INVALIDO"));

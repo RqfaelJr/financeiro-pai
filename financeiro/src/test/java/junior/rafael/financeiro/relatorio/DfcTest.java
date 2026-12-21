@@ -174,6 +174,22 @@ class DfcTest {
     }
 
     @Test
+    void estornoDeParcelaDeCartaoEmOutroMesSaiDaDespesaOperacional() {
+        ContratoPassivo compra = contratoService.criar(new ContratoRequest("Compra parcelada", null, cartao.getId(),
+                Titularidade.RAFAEL, null, new BigDecimal("1200.00"), new BigDecimal("200.00"), 6, BigDecimal.ZERO,
+                JAN.withDayOfMonth(1), StatusContrato.ATIVO, JAN.withDayOfMonth(1), null, null, false));
+        Lancamento pagamento = contratoService.pagarParcela(compra.getId(), new PagamentoParcelaRequest(FEV, banco.getId(),
+                BigDecimal.ZERO, new BigDecimal("200.00")));
+        lancamentoService.estornar(pagamento.getId(), new EstornoRequest(LocalDate.of(2027, 3, 2), "Cobrança indevida"));
+
+        DfcResponse d = dfcService.dfc(Periodicidade.MES, 2027, 3, Titularidade.RAFAEL);
+
+        assertLinha(d.operacionais(), "2.2", "-200.00");
+        assertLinha(d.financiamento(), "6.1", "0");
+        assertThat(d.conciliado()).isTrue();
+    }
+
+    @Test
     void jurosMaioresQueAParcelaMandamAmortizacaoParaExtraordinaria() {
         contratoService.pagarParcela(cdc.getId(), new PagamentoParcelaRequest(FEV, banco.getId(),
                 new BigDecimal("350.00"), new BigDecimal("10.00")));
