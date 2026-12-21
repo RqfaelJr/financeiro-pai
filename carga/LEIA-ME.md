@@ -19,7 +19,9 @@ com as correções abaixo para alinhá-lo ao Manual (Anexo I):
 - **Inventário refeito pela planilha** (aba 1_Inventario_Dividas, 10/12/2026): 12 contratos no lugar dos 8 do protótipo
   (os 2 consignados BB e os 3 empréstimos Fusesc separados; Crédito Salário com parcela R$ 524,22 e 46 parcelas;
   Renegociação BB R$ 60.861,13 a 1,48% em 80 parcelas). `formaDebito` marca o desconto em folha. O Nubank (saldo zero)
-  fica sem contrato até haver fatura.
+  fica sem contrato até haver fatura. Em 21/12/2026 saiu a fatura do Cartão Magalu (DIV-02, R$ 1.201,72, quitada em
+  20/12), para o inventário bater com a aba 6 da planilha (POA v1.2): ficam **11 contratos** e a conta 2.1.2.03 entra
+  zerada, pronta para faturas futuras.
 
 - **Contas de gasto variável (Norma 3, "Separação de Contas"):** 3.2.2.03 Alimentação & Supermercado, 3.3.2.01 Saúde
   Preventiva & Farmácia, 3.4.2.01 Transporte & Mobilidade e 3.6.1.03 Lazer & Diversos, com `"gastoVariavel": true`. Só o que é lançado nelas consome o teto do mês. Na planilha, as linhas da
@@ -38,7 +40,15 @@ Enquanto os dados reais não chegam, estes valores são fictícios (coerentes, m
 | 1.1.2.01 Cartão Vale Alimentação | R$ 600,00 | estimativa | saldo do cartão VA em 31/12/2026 |
 | DIV-05 Consignado BB Marisa (e 2.1.1.02) | R$ 8.520,35 | valor presente de 12 × 786,02 a 1,60% a.m. | saldo principal do extrato |
 
-Com eles: Ativo R$ 394.200,93, Passivo R$ 333.929,29, PL R$ 60.271,64 (o teste `PacoteCargaRealTest` acompanha esses números).
+Com eles: Ativo R$ 394.200,93, Passivo R$ 332.727,57, PL R$ 61.473,36 (o teste `PacoteCargaRealTest` acompanha esses números).
+
+## Decisões para a carga real (21/12/2026)
+
+- **Despesas comuns continuam como COMUM.** Salários entram no banco pelo titular (RAFAEL, MARISA) e as despesas da casa
+  saem como COMUM; a visão COMUM isolada pode mostrar ativo negativo ao longo do mês, mas o consolidado fecha, e é ele
+  que vale.
+- **Fatura do Cartão Magalu fora do inventário**, para bater com a aba 6 da planilha (POA v1.2). Com isso o orçamento
+  importado da aba 6 deixa de avisar diferença nas parcelas de janeiro.
 Saldos de BB e VA podem ser trocados depois pela tela de saldo inicial enquanto janeiro/2027 estiver aberto.
 
 Conferir também no extrato os demais saldos e taxas (Manual 5.4, item 6.a.iii). Os empréstimos Fusesc têm correção pelo
@@ -61,5 +71,5 @@ as mesmas, e use um arquivo de override que só troca os `container_name` (ex.: 
     docker compose -p ensaio -f docker-compose.yml -f override.yml down -v   # apaga só o volume do ensaio
     docker compose start
 
-Ensaio de 21/12/2026: duas rodadas do zero com saída idêntica; o orçamento da planilha avisa que as parcelas de
-jan/2027 somam R$ 4.857,64 na aba 6 e R$ 6.059,36 nos contratos (diferença = fatura Cartão Magalu, R$ 1.201,72).
+Ensaio de 21/12/2026: duas rodadas do zero com saída idêntica. Repetido depois de tirar a fatura Magalu: BP de
+abertura com Passivo R$ 332.727,57 e PL R$ 61.473,36, sem aviso de parcelas no orçamento da aba 6 e todos os selos ok.
