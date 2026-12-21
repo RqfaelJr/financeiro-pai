@@ -20,13 +20,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -95,6 +100,45 @@ class PacoteAuditoriaTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.validacoes.length()").value(5))
                 .andExpect(jsonPath("$.bp.equilibrado").value(true));
+    }
+
+    @Test
+    void csvUsaPontoEVirgulaVirgulaDecimalEAspas() {
+        List<TabelaCsv> tabelas = service.tabelas(service.pacote(2027, null));
+
+        assertThat(tabelas).extracting(TabelaCsv::nome).containsExactly("validacoes", "balancete", "bp", "dre", "bo", "bf",
+                "dfc", "diario", "previsto-realizado", "projecao-afo");
+        String diario = tabela(tabelas, "diario").csv();
+        assertThat(diario).startsWith("\uFEFFlancamentoId;data;historico;titularidade;origem;estornoDeId;codigoConta;"
+                + "tituloConta;natureza;valor;contratoId\r\n");
+        assertThat(diario).contains("\"Pensão; Ana \"\"regular\"\"\"").contains(";366,24;").contains(";2027-01-08;");
+        assertThat(tabela(tabelas, "balancete").csv())
+                .startsWith("\uFEFFcodigo;titulo;tipo;nivel;saldoAnterior;debitos;creditos;saldoFinal\r\n");
+        assertThat(tabela(tabelas, "bo").csv()).startsWith("\uFEFFquadro;referencia;titulo;nivel;");
+    }
+
+    @Test
+    void endpointsCsvEZip() throws Exception {
+        mvc.perform(get("/api/v1/exportacao/pacote-auditoria/bo.csv").param("exercicio", "2027"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", org.hamcrest.Matchers.startsWith("text/csv")))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("bo-2027.csv")));
+        mvc.perform(get("/api/v1/exportacao/pacote-auditoria/inexistente.csv").param("exercicio", "2027"))
+                .andExpect(status().isNotFound());
+        byte[] zip = mvc.perform(get("/api/v1/exportacao/pacote-auditoria.zip").param("exercicio", "2027"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        List<String> nomes = new ArrayList<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            for (ZipEntry e = in.getNextEntry(); e != null; e = in.getNextEntry()) {
+                nomes.add(e.getName());
+            }
+        }
+        assertThat(nomes).hasSize(10).first().isEqualTo("validacoes.csv");
+    }
+
+    private static TabelaCsv tabela(List<TabelaCsv> tabelas, String nome) {
+        return tabelas.stream().filter(t -> t.nome().equals(nome)).findFirst().orElseThrow();
     }
 
     private void lancar(LocalDate data, String historico, PartidaRequest... partidas) {
