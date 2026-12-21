@@ -65,10 +65,16 @@ async function carregar() {
 }
 
 async function salvarPremissas() {
+  // Campo vazio não vira 0%: a premissa gravada é a oficial do exercício
+  const campos = ["pReceitas", "pDespesas", "pAmortizacao"].map(id => document.getElementById(id).value.trim());
+  if (campos.some(v => v === "" || !Number.isFinite(Number(v)))) {
+    toast("Preencha as três premissas com números antes de salvar", "error");
+    return;
+  }
   const body = {
-    taxaReceitas: Number(document.getElementById("pReceitas").value) / 100,
-    taxaDespesas: Number(document.getElementById("pDespesas").value) / 100,
-    amortizacaoExtraAnual: Number(document.getElementById("pAmortizacao").value)
+    taxaReceitas: Number(campos[0]) / 100,
+    taxaDespesas: Number(campos[1]) / 100,
+    amortizacaoExtraAnual: Number(campos[2])
   };
   const ok = await tentar(() => api("/projecao/premissas", { method: "PUT", params: { exercicio }, body }));
   if (ok) {
