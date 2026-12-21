@@ -28,7 +28,7 @@ import static junior.rafael.financeiro.service.BalancoOrcamentarioService.titula
 /**
  * Previsto × realizado por conta e mês (Manual 5.4, item 6.b.iii), com as regras do BO: parcela cheia (juros +
  * amortização) na conta do contrato, abertura, ajustes de contrato e VA fora, e aporte de previdência sem a
- * contrapartida patronal.
+ * contrapartida patronal. Captação e resgate ficam em entradaCapital (linhas 2.1 e 2.2 do BO).
  */
 @Service
 @RequiredArgsConstructor
@@ -63,12 +63,12 @@ public class PrevistoRealizadoService {
 
         List<PrevistoRealizadoLinha> linhas = new ArrayList<>();
         contas.forEach((codigo, c) -> {
-            if (Arrays.stream(c.previsto).allMatch(v -> v.signum() == 0) && Arrays.stream(c.realizado).allMatch(v -> v.signum() == 0)) {
+            if (zerado(c.previsto) && zerado(c.realizado) && zerado(c.capital)) {
                 return;
             }
             for (int m = 0; m < MESES; m++) {
                 linhas.add(new PrevistoRealizadoLinha(codigo, c.titulo, m + 1, c.previsto[m], c.realizado[m],
-                        c.realizado[m].subtract(c.previsto[m])));
+                        c.realizado[m].subtract(c.previsto[m]), c.capital[m]));
             }
         });
         return linhas;
@@ -82,10 +82,16 @@ public class PrevistoRealizadoService {
                 continue;
             }
             int m = l.lancamento().getData().getMonthValue() - 1;
-            if (l.origemEfetiva() == OrigemLancamento.PAGAMENTO_PARCELA && l.contrato() != null) {
-                Conta conta = l.contrato().getConta();
-                somar(contas, conta, m, l.totalDebitos().multiply(l.sinal()));
-                continue;
+            if (l.origemEfetiva() == OrigemLancamento.PAGAMENTO_PARCELA) {
+                // Parcela cheia na conta do contrato; sem vínculo, na conta de passivo debitada (o BO conta a parcela
+                // inteira mesmo sem contrato)
+                Conta contaDaParcela = l.contrato() != null ? l.contrato().getConta() : l.partidas().stream()
+                        .filter(p -> p.getConta().isPassivoExigivel() && l.naturezaOriginal(p) == Natureza.D)
+                        .map(Partida::getConta).findFirst().orElse(null);
+                if (contaDaParcela != null) {
+                    somar(contas, contaDaParcela, m, l.totalDebitos().multiply(l.sinal()), false);
+                    continue;
+                }
             }
             boolean comCaixa = l.temConta("1.1.1.");
             boolean comPl = l.temConta("2.3.");
@@ -98,20 +104,32 @@ public class PrevistoRealizadoService {
                 BigDecimal valor = partida.getValor().multiply(l.sinal());
                 String codigo = conta.getCodigo();
                 if (codigo.startsWith("4.")) {
-                    somar(contas, conta, m, debito ? valor.negate() : valor);
-                } else if (codigo.startsWith("3.") || (codigo.startsWith("1.2.") && !comPl)) {
-                    somar(contas, conta, m, debito ? valor : valor.negate());
-                } else if (conta.isPassivoExigivel() && (debito || comCaixa)) {
-                    // Crédito em passivo só conta quando entra no caixa (nova captação), como no BO
-                    somar(contas, conta, m, debito ? valor : valor.negate());
+                    somar(contas, conta, m, debito ? valor.negate() : valor, false);
+                } else if (codigo.startsWith("3.")) {
+                    somar(contas, conta, m, debito ? valor : valor.negate(), false);
+                } else if (codigo.startsWith("1.2.") && !comPl) {
+                    // Resgate (crédito com caixa) é entrada de capital, como a linha 2.2 do BO
+                    somar(contas, conta, m, debito ? valor : comCaixa ? valor : valor.negate(), !debito && comCaixa);
+                } else if (conta.isPassivoExigivel()) {
+                    // Captação (crédito com caixa) é entrada de capital, como a linha 2.1 do BO; crédito sem caixa fica fora
+                    if (debito) {
+                        somar(contas, conta, m, valor, false);
+                    } else if (comCaixa) {
+                        somar(contas, conta, m, valor, true);
+                    }
                 }
             }
         }
     }
 
-    private static void somar(Map<String, ContaNoAno> contas, Conta conta, int mes, BigDecimal valor) {
+    private static void somar(Map<String, ContaNoAno> contas, Conta conta, int mes, BigDecimal valor, boolean capital) {
         ContaNoAno c = conta(contas, conta.getCodigo(), conta.getTitulo());
-        c.realizado[mes] = c.realizado[mes].add(valor);
+        BigDecimal[] destino = capital ? c.capital : c.realizado;
+        destino[mes] = destino[mes].add(valor);
+    }
+
+    private static boolean zerado(BigDecimal[] valores) {
+        return Arrays.stream(valores).allMatch(v -> v.signum() == 0);
     }
 
     private static ContaNoAno conta(Map<String, ContaNoAno> contas, String codigo, String titulo) {
@@ -122,6 +140,7 @@ public class PrevistoRealizadoService {
         final String titulo;
         final BigDecimal[] previsto = zeros();
         final BigDecimal[] realizado = zeros();
+        final BigDecimal[] capital = zeros();
 
         ContaNoAno(String titulo) {
             this.titulo = titulo;

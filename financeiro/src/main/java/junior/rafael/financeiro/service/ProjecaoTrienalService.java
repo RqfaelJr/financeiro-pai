@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,9 @@ public class ProjecaoTrienalService {
 
     static final BigDecimal TAXA_PADRAO = new BigDecimal("0.045");
     private static final int ANOS = 3;
+    /** Limites das colunas da premissa (numeric 7,4 e 15,2). */
+    private static final BigDecimal TAXA_MAXIMA = BigDecimal.TEN;
+    private static final BigDecimal AMORTIZACAO_MAXIMA = new BigDecimal("10000000000");
     private static final Set<GrupoOrcamentario> DESPESAS = Set.of(GrupoOrcamentario.DESPESA_FIXA_SAUDE,
             GrupoOrcamentario.APORTE_PREVIDENCIA, GrupoOrcamentario.GASTO_VARIAVEL);
 
@@ -56,8 +60,10 @@ public class ProjecaoTrienalService {
     public PremissaProjecaoResponse salvarPremissas(int exercicio, PremissaProjecaoRequest request) {
         validarTaxa(request.taxaReceitas(), "receitas");
         validarTaxa(request.taxaDespesas(), "despesas");
-        if (request.amortizacaoExtraAnual() == null || request.amortizacaoExtraAnual().signum() < 0) {
-            throw new RegraContabilException("PREMISSA_INVALIDA", "A amortização extraordinária anual não pode ser negativa");
+        if (request.amortizacaoExtraAnual() == null || request.amortizacaoExtraAnual().signum() < 0
+                || request.amortizacaoExtraAnual().compareTo(AMORTIZACAO_MAXIMA) >= 0) {
+            throw new RegraContabilException("PREMISSA_INVALIDA",
+                    "A amortização extraordinária anual deve ficar entre R$ 0 e R$ 10.000.000.000");
         }
         PremissaProjecao p = premissaRepository.findByExercicio(exercicio).orElseGet(() -> new PremissaProjecao(exercicio));
         p.setTaxaReceitas(request.taxaReceitas());
@@ -98,7 +104,10 @@ public class ProjecaoTrienalService {
                         .mapToObj(ano -> razao(totalParcelas.valores().get(ano), totalReceitas.valores().get(ano)))
                         .toArray(BigDecimal[]::new)),
                 razao(totalParcelas.acumulado(), totalReceitas.acumulado()));
-        String diagnostico = resultado.acumulado().signum() >= 0 ? "SUPERÁVIT TRIENAL" : "DÉFICIT ESTRUTURAL";
+        boolean semOrcamento = totalReceitas.valores().stream().allMatch(v -> v.signum() == 0)
+                && saidas.valores().stream().allMatch(v -> v.signum() == 0);
+        String diagnostico = semOrcamento ? "SEM ORÇAMENTO"
+                : resultado.acumulado().signum() >= 0 ? "SUPERÁVIT TRIENAL" : "DÉFICIT ESTRUTURAL";
 
         return new ProjecaoTrienalResponse(exercicio, titular, premissas, List.of(exercicio, exercicio + 1, exercicio + 2),
                 receitas, totalReceitas, despesas, totalDespesas, parcelas, totalParcelas, amortizacao, saidas, resultado,
@@ -126,7 +135,9 @@ public class ProjecaoTrienalService {
                 valores.computeIfAbsent(p.contratoId(), id -> zeros())[ano] = p.total();
             }
         }
+        // Contrato que só começa em T+1 ou T+2 entra na ordem de conta, como os demais
         return primeiro.values().stream()
+                .sorted(Comparator.comparing(ItemOrcamentoResponse::codigoConta).thenComparing(ItemOrcamentoResponse::contratoId))
                 .map(p -> linha(p.codigoConta(), p.rubrica(), p.titularidade(), List.of(valores.get(p.contratoId()))))
                 .toList();
     }
@@ -151,8 +162,9 @@ public class ProjecaoTrienalService {
     }
 
     private static void validarTaxa(BigDecimal taxa, String alvo) {
-        if (taxa == null || taxa.compareTo(BigDecimal.ONE.negate()) <= 0) {
-            throw new RegraContabilException("PREMISSA_INVALIDA", "A taxa de reajuste das " + alvo + " deve ser maior que −100%");
+        if (taxa == null || taxa.compareTo(BigDecimal.ONE.negate()) <= 0 || taxa.compareTo(TAXA_MAXIMA) >= 0) {
+            throw new RegraContabilException("PREMISSA_INVALIDA",
+                    "A taxa de reajuste das " + alvo + " deve ficar acima de −100% e abaixo de 1000%");
         }
     }
 }

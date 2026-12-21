@@ -34,8 +34,7 @@ public class LancamentoController {
             @RequestParam(required = false) Natureza lado,
             @RequestParam(required = false) String texto) {
         // Titular vazio ou CONSOLIDADO = todos
-        Titularidade titular = titularidade == null || titularidade.isBlank() || "CONSOLIDADO".equals(titularidade)
-                ? null : Titularidade.valueOf(titularidade);
+        Titularidade titular = Parametros.titularidade(titularidade);
         return lancamentoService.listar(new FiltroLancamentos(inicio, fim, titular, contaId, lado, texto)).stream()
                 .map(LancamentoResponse::fromEntity).toList();
     }

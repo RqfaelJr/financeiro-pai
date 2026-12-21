@@ -1,7 +1,6 @@
 package junior.rafael.financeiro.controller;
 
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
-import junior.rafael.financeiro.exception.RegraContabilException;
 import junior.rafael.financeiro.response.BalanceteResponse;
 import junior.rafael.financeiro.response.BfResponse;
 import junior.rafael.financeiro.response.BoResponse;
@@ -18,7 +17,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.util.Locale;
 
 /** titularidade: RAFAEL, MARISA, COMUM ou CONSOLIDADO (padrão). */
 @RestController
@@ -85,13 +83,6 @@ public class RelatorioController {
     }
 
     private static Titularidade titularidade(String valor) {
-        if (valor == null || valor.isBlank() || valor.equalsIgnoreCase("CONSOLIDADO")) {
-            return null;
-        }
-        try {
-            return Titularidade.valueOf(valor.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new RegraContabilException("TITULARIDADE_INVALIDA", "Titularidade desconhecida: " + valor);
-        }
+        return Parametros.titularidade(valor);
     }
 }

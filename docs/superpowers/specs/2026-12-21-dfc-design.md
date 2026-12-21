@@ -12,8 +12,9 @@ conferir no rito de fechamento mensal que o saldo final da DFC bate com o do BF 
 ## Abordagens
 
 - **Componente comum de movimentos de caixa (escolhida):** extrair do `BalancoFinanceiroService` o cálculo do efeito
-  de cada lançamento no caixa e o rateio pelas contrapartidas; BF e DFC classificam as mesmas partes. O CONCILIADO
-  passa a conferir a classificação, não duas cópias do rateio.
+  de cada lançamento no caixa e o rateio pelas contrapartidas; BF e DFC classificam as mesmas partes. Como toda
+  parte cai em alguma linha (Outros é a sobra), o CONCILIADO não confere a classificação: confere as consultas de saldo
+  (início, fim, titularidade, abertura) contra a soma dos movimentos (corrigido em 21/12/2026).
 - DFC com cálculo próprio: duplicaria o rateio e as regras de estorno; uma divergência entre as cópias apareceria
   como falsa divergência contábil.
 - DFC derivada das linhas do BF: impossível separar juros e amortização da parcela (o BF a trata cheia).
@@ -24,6 +25,8 @@ conferir no rito de fechamento mensal que o saldo final da DFC bate com o do BF 
   amortização para Financiamento 6.1 — diferente do BO/BF, que levam a parcela cheia para amortização. Rodapé da tela:
   "Nota: Juros (Operacional 2.3) e amortização (Financiamento 6.1) aparecem separado na DFC; somados, correspondem a
   parcela cheia do BO/BF."
+- **Parcela de compra no cartão** (contrato em conta 2.1.2.x, OPERACIONAL): a parte do passivo vai para 2.2, como a
+  fatura comum; só contratos em contas FINANCIAMENTO dividem a amortização em 6.1/6.2 (21/12/2026).
 - **Folha:** o líquido creditado no caixa contra a transitória 1.1.3.01 ("Não se aplica") entra em Operacional 1.1.
 - **Contrapartida "Não se aplica"** (ex.: PL 2.3.x) vai para uma linha **Outros Fluxos Não Classificados**, que entra
   na variação do caixa, para a conciliação não esconder nada. A planilha não tem essa linha.

@@ -104,6 +104,10 @@ public class DemonstracaoFluxosCaixaService {
                 Conta conta = parte.contrapartida() == null ? null : parte.contrapartida().getConta();
                 if (parcela && conta != null && conta.getCodigo().startsWith("3.6.2.")) {
                     juros = juros.add(parte.valor().negate());
+                } else if (parcela && conta != null && conta.getCodigo().startsWith("2.")
+                        && conta.getClassificacaoDfc() == ClassificacaoDfc.OPERACIONAL) {
+                    // Parcela de compra no cartão (2.1.2.x) segue a conta: despesa operacional, como a fatura comum
+                    somar(valores, "2.2", parte.valor().negate());
                 } else if (parcela && conta != null && conta.getCodigo().startsWith("2.")) {
                     amortizacao = amortizacao.add(parte.valor().negate());
                 } else {

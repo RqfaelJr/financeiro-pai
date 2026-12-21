@@ -17,19 +17,18 @@ public class ProjecaoController {
 
     @GetMapping("/premissas")
     public PremissaProjecaoResponse premissas(@RequestParam int exercicio) {
-        return projecaoService.premissas(exercicio);
+        return projecaoService.premissas(Parametros.exercicio(exercicio));
     }
 
     @PutMapping("/premissas")
     public PremissaProjecaoResponse salvarPremissas(@RequestParam int exercicio, @RequestBody PremissaProjecaoRequest request) {
-        return projecaoService.salvarPremissas(exercicio, request);
+        return projecaoService.salvarPremissas(Parametros.exercicio(exercicio), request);
     }
 
     /** titularidade vazia ou CONSOLIDADO = todos os titulares. */
     @GetMapping("/trienal")
     public ProjecaoTrienalResponse trienal(@RequestParam int exercicio, @RequestParam(required = false) String titularidade) {
-        Titularidade titular = titularidade == null || titularidade.isBlank() || "CONSOLIDADO".equals(titularidade)
-                ? null : Titularidade.valueOf(titularidade);
-        return projecaoService.projetar(exercicio, titular);
+        Titularidade titular = Parametros.titularidade(titularidade);
+        return projecaoService.projetar(Parametros.exercicio(exercicio), titular);
     }
 }

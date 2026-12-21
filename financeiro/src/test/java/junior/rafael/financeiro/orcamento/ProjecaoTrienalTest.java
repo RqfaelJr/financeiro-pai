@@ -6,6 +6,7 @@ import junior.rafael.financeiro.domain.conta.Conta;
 import junior.rafael.financeiro.domain.contrato.StatusContrato;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.domain.orcamento.GrupoOrcamentario;
+import junior.rafael.financeiro.repository.ContaRepository;
 import junior.rafael.financeiro.repository.PremissaProjecaoRepository;
 import junior.rafael.financeiro.request.ContaRequest;
 import junior.rafael.financeiro.request.ContratoRequest;
@@ -51,6 +52,8 @@ class ProjecaoTrienalTest {
     ContratoService contratoService;
     @Autowired
     OrcamentoService orcamentoService;
+    @Autowired
+    ContaRepository contaRepository;
 
     /**
      * Cenário fictício: salário de Rafael 9.000/mês, pensão 366,24/mês, plano COMUM 794,04/mês; CDC de 18 parcelas de
@@ -105,7 +108,27 @@ class ProjecaoTrienalTest {
 
         assertLinha(p.resultado(), "0", "0", "0");
         assertThat(p.comprometimento().valores()).containsOnlyNulls();
-        assertThat(p.diagnostico()).isEqualTo("SUPERÁVIT TRIENAL");
+        assertThat(p.diagnostico()).isEqualTo("SEM ORÇAMENTO");
+    }
+
+    @Test
+    void comprometimentoNuloNoJson() throws Exception {
+        mvc.perform(get("/api/v1/projecao/trienal").param("exercicio", "2031"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comprometimento.valores[0]").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.comprometimento.acumulado").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void contratoQueComecaDepoisEntraNaOrdemDaConta() {
+        cenario();
+        Conta emprestimos = contaRepository.findByCodigo("2.1.1.01").orElseThrow();
+        contrato("Empréstimo 2028", emprestimos, "500.00", 12, StatusContrato.CARENCIA_FUTURA, LocalDate.of(2028, 3, 1));
+
+        ProjecaoTrienalResponse p = projecaoService.projetar(2027, Titularidade.RAFAEL);
+
+        assertThat(p.parcelas()).extracting(LinhaProjecao::rubrica)
+                .containsExactly("CDC", "Empréstimo 2028", "Renegociação BB");
     }
 
     @Test

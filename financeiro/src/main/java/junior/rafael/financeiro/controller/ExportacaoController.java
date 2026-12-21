@@ -22,17 +22,23 @@ public class ExportacaoController {
 
     private final PacoteAuditoriaService pacoteService;
 
+    /** download=true devolve o JSON como anexo (pacote-auditoria-AAAA.json). */
     @GetMapping("/pacote-auditoria")
-    public PacoteAuditoria pacote(@RequestParam int exercicio, @RequestParam(required = false) String titularidade) {
-        return pacoteService.pacote(exercicio, titular(titularidade));
+    public ResponseEntity<PacoteAuditoria> pacote(@RequestParam int exercicio, @RequestParam(required = false) String titularidade,
+                                                  @RequestParam(defaultValue = "false") boolean download) {
+        PacoteAuditoria pacote = pacoteService.pacote(Parametros.exercicio(exercicio), titular(titularidade));
+        ResponseEntity.BodyBuilder resposta = ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON);
+        if (download) {
+            resposta.header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"pacote-auditoria-" + exercicio + ".json\"");
+        }
+        return resposta.body(pacote);
     }
 
     /** Um CSV do pacote: validacoes, balancete, bp, dre, bo, bf, dfc, diario, previsto-realizado ou projecao-afo. */
     @GetMapping("/pacote-auditoria/{arquivo}.csv")
     public ResponseEntity<byte[]> csv(@PathVariable String arquivo, @RequestParam int exercicio,
                                       @RequestParam(required = false) String titularidade) {
-        TabelaCsv tabela = pacoteService.tabelas(pacoteService.pacote(exercicio, titular(titularidade))).stream()
-                .filter(t -> t.nome().equals(arquivo)).findFirst()
+        TabelaCsv tabela = pacoteService.tabela(arquivo, Parametros.exercicio(exercicio), titular(titularidade))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Arquivo desconhecido: " + arquivo));
         return anexo(tabela.csv().getBytes(StandardCharsets.UTF_8), new MediaType("text", "csv", StandardCharsets.UTF_8),
                 arquivo + "-" + exercicio + ".csv");
@@ -41,7 +47,7 @@ public class ExportacaoController {
     /** Os 10 CSVs num ZIP. */
     @GetMapping("/pacote-auditoria.zip")
     public ResponseEntity<byte[]> zip(@RequestParam int exercicio, @RequestParam(required = false) String titularidade) {
-        byte[] zip = pacoteService.zip(pacoteService.tabelas(pacoteService.pacote(exercicio, titular(titularidade))));
+        byte[] zip = pacoteService.zip(pacoteService.tabelas(pacoteService.pacote(Parametros.exercicio(exercicio), titular(titularidade))));
         return anexo(zip, MediaType.parseMediaType("application/zip"), "pacote-auditoria-" + exercicio + ".zip");
     }
 
@@ -53,7 +59,6 @@ public class ExportacaoController {
     }
 
     private static Titularidade titular(String titularidade) {
-        return titularidade == null || titularidade.isBlank() || "CONSOLIDADO".equals(titularidade)
-                ? null : Titularidade.valueOf(titularidade);
+        return Parametros.titularidade(titularidade);
     }
 }

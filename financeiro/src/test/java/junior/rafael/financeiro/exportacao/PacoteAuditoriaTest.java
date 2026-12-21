@@ -30,6 +30,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -140,6 +141,49 @@ class PacoteAuditoriaTest {
             }
         }
         assertThat(nomes).hasSize(10).first().isEqualTo("validacoes.csv");
+    }
+
+    @Test
+    void csvsDeExercicioVazioSaemSoComCabecalho() {
+        List<TabelaCsv> tabelas = service.tabelas(service.pacote(2031, null));
+
+        assertThat(tabelas).hasSize(10);
+        for (String nome : List.of("diario", "previsto-realizado")) {
+            assertThat(tabela(tabelas, nome).csv().split("\r\n")).as(nome).hasSize(1);
+        }
+    }
+
+    @Test
+    void projecaoAfoUsaOsAnosNasColunasEOCsvAvulsoSaiSoComASuaParte() {
+        String afo = service.tabela("projecao-afo", 2027, null).orElseThrow().csv();
+
+        assertThat(afo).startsWith("﻿bloco;codigoConta;rubrica;titularidade;a2027;a2028;a2029;acumulado\r\n");
+        assertThat(service.tabela("inexistente", 2027, null)).isEmpty();
+    }
+
+    @Test
+    void csvAvulsoEhIgualAoDoZipParaTodosOsArquivos() {
+        for (TabelaCsv t : service.tabelas(service.pacote(2027, null))) {
+            assertThat(service.tabela(t.nome(), 2027, null).orElseThrow().csv()).as(t.nome()).isEqualTo(t.csv());
+        }
+    }
+
+    @Test
+    void jsonComDownloadVemComoAnexo() throws Exception {
+        mvc.perform(get("/api/v1/exportacao/pacote-auditoria").param("exercicio", "2027").param("download", "true"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("pacote-auditoria-2027.json")));
+    }
+
+    record ComLista(String nome, List<String> itens) {
+    }
+
+    @Test
+    void celulaComListaFalha() {
+        TabelaCsv t = TabelaCsv.de("x", List.of(new ComLista("a", List.of("b"))), ComLista.class);
+
+        assertThatThrownBy(t::csv).isInstanceOf(IllegalArgumentException.class);
     }
 
     private static TabelaCsv tabela(List<TabelaCsv> tabelas, String nome) {
