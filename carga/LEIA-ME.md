@@ -50,3 +50,16 @@ INPC, que o sistema não modela: ajustar o saldo pelo extrato quando houver dife
 visões, simula janeiro/2027 (folha pela transitória 1.1.3.01, parcelas em folha e em conta, despesas, teto variável) e
 fecha e reabre o mês. Também confere o Razão de 1.1.1.01 e 1.1.3.01 e os selos do pacote de auditoria (balancete, BP, BO, BF, DFC) nas quatro visões. Com `PLANILHA=<planilha baixada em .xlsx>` importa também o orçamento da aba 6. Recusa rodar com o
 banco já carregado, salvo com `CONFIRMAR_RESET=1`: **não usar depois da carga real**.
+
+Para ensaiar sem apagar o banco de uso, suba um projeto Docker separado e rode com `PULAR_RESET=1` (o reset do script
+apagaria o volume do projeto principal). Pare o projeto principal antes (`docker compose stop`), porque as portas são
+as mesmas, e use um arquivo de override que só troca os `container_name` (ex.: `ensaio-db`, `ensaio-backend`,
+`ensaio-frontend`):
+
+    docker compose -p ensaio -f docker-compose.yml -f override.yml up -d --build
+    PULAR_RESET=1 PLANILHA=painel.xlsx carga/ensaio-geral.sh
+    docker compose -p ensaio -f docker-compose.yml -f override.yml down -v   # apaga só o volume do ensaio
+    docker compose start
+
+Ensaio de 21/12/2026: duas rodadas do zero com saída idêntica; o orçamento da planilha avisa que as parcelas de
+jan/2027 somam R$ 4.857,64 na aba 6 e R$ 6.059,36 nos contratos (diferença = fatura Cartão Magalu, R$ 1.201,72).
