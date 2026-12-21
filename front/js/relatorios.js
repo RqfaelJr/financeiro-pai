@@ -1,4 +1,4 @@
-/* Balanço Patrimonial, Balancete, Razão, DRE, BO e BF com filtro de titularidade e período; fechamento mensal. */
+/* Balanço Patrimonial, Balancete, Razão, DRE, BO, BF e DFC com filtro de titularidade e período; fechamento mensal. */
 
 const main = montarLayout("relatorios", "Relatórios");
 let relatorio = "bp";
@@ -18,6 +18,7 @@ main.innerHTML = `
     <button type="button" class="tab-btn" data-rel="dre">DRE</button>
     <button type="button" class="tab-btn" data-rel="bo">BO</button>
     <button type="button" class="tab-btn" data-rel="bf">BF</button>
+    <button type="button" class="tab-btn" data-rel="dfc">DFC</button>
     <button type="button" class="tab-btn" data-rel="fechamento">Fechamento mensal</button>
   </div>
   <div class="card no-print" id="cardFiltros">
@@ -44,8 +45,8 @@ main.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () =>
 
 function ajustarFiltros() {
   document.getElementById("cardFiltros").style.display = relatorio === "fechamento" ? "none" : "";
-  // DRE, BO e BF usam periodicidade (mês, trimestre, ano) em vez de datas
-  const dre = ["dre", "bo", "bf"].includes(relatorio);
+  // DRE, BO, BF e DFC usam periodicidade (mês, trimestre, ano) em vez de datas
+  const dre = ["dre", "bo", "bf", "dfc"].includes(relatorio);
   document.getElementById("grupoInicio").style.display = relatorio === "bp" || dre ? "none" : "";
   document.getElementById("grupoFim").style.display = dre ? "none" : "";
   document.querySelectorAll(".grupo-dre").forEach(g => { g.style.display = dre ? "" : "none"; });
@@ -77,6 +78,8 @@ async function emitir() {
     await renderBo(saida);
   } else if (relatorio === "bf") {
     await renderBf(saida);
+  } else if (relatorio === "dfc") {
+    await renderDfc(saida);
   } else if (relatorio === "bp") {
     const bp = await tentar(() => api("/relatorios/bp", { params: { data: f.fim, titularidade: f.titularidade } }));
     if (bp) saida.innerHTML = renderBp(bp, f);

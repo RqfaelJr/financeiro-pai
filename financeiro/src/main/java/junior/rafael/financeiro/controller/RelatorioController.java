@@ -6,10 +6,12 @@ import junior.rafael.financeiro.response.BalanceteResponse;
 import junior.rafael.financeiro.response.BfResponse;
 import junior.rafael.financeiro.response.BoResponse;
 import junior.rafael.financeiro.response.BalancoPatrimonialResponse;
+import junior.rafael.financeiro.response.DfcResponse;
 import junior.rafael.financeiro.response.DreResponse;
 import junior.rafael.financeiro.response.RazaoResponse;
 import junior.rafael.financeiro.service.BalancoFinanceiroService;
 import junior.rafael.financeiro.service.BalancoOrcamentarioService;
+import junior.rafael.financeiro.service.DemonstracaoFluxosCaixaService;
 import junior.rafael.financeiro.service.RelatorioService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -27,6 +29,7 @@ public class RelatorioController {
     private final RelatorioService relatorioService;
     private final BalancoOrcamentarioService boService;
     private final BalancoFinanceiroService bfService;
+    private final DemonstracaoFluxosCaixaService dfcService;
 
     @GetMapping("/balancete")
     public BalanceteResponse balancete(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
@@ -71,6 +74,14 @@ public class RelatorioController {
                          @RequestParam(required = false) Integer periodo,
                          @RequestParam(required = false) String titularidade) {
         return bfService.bf(periodicidade, ano, periodo, titularidade(titularidade));
+    }
+
+    /** Demonstração dos Fluxos de Caixa, conciliada com o caixa do BF, com o período anterior ao lado. */
+    @GetMapping("/dfc")
+    public DfcResponse dfc(@RequestParam RelatorioService.Periodicidade periodicidade, @RequestParam int ano,
+                           @RequestParam(required = false) Integer periodo,
+                           @RequestParam(required = false) String titularidade) {
+        return dfcService.dfc(periodicidade, ano, periodo, titularidade(titularidade));
     }
 
     private static Titularidade titularidade(String valor) {
