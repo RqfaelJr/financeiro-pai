@@ -26,8 +26,7 @@ public class OrcamentoController {
     /** titularidade vazia ou CONSOLIDADO = todos os titulares. */
     @GetMapping
     public OrcamentoResponse grade(@RequestParam int exercicio, @RequestParam(required = false) String titularidade) {
-        Titularidade titular = titularidade == null || titularidade.isBlank() || "CONSOLIDADO".equals(titularidade)
-                ? null : Titularidade.valueOf(titularidade);
+        Titularidade titular = Parametros.titularidade(titularidade);
         return orcamentoService.grade(exercicio, titular);
     }
 

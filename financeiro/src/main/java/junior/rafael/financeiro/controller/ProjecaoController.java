@@ -28,8 +28,7 @@ public class ProjecaoController {
     /** titularidade vazia ou CONSOLIDADO = todos os titulares. */
     @GetMapping("/trienal")
     public ProjecaoTrienalResponse trienal(@RequestParam int exercicio, @RequestParam(required = false) String titularidade) {
-        Titularidade titular = titularidade == null || titularidade.isBlank() || "CONSOLIDADO".equals(titularidade)
-                ? null : Titularidade.valueOf(titularidade);
-        return projecaoService.projetar(exercicio, titular);
+        Titularidade titular = Parametros.titularidade(titularidade);
+        return projecaoService.projetar(Parametros.exercicio(exercicio), titular);
     }
 }

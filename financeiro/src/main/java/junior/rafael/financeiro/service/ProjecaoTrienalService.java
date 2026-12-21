@@ -38,6 +38,9 @@ public class ProjecaoTrienalService {
 
     static final BigDecimal TAXA_PADRAO = new BigDecimal("0.045");
     private static final int ANOS = 3;
+    /** Limites das colunas da premissa (numeric 7,4 e 15,2). */
+    private static final BigDecimal TAXA_MAXIMA = BigDecimal.TEN;
+    private static final BigDecimal AMORTIZACAO_MAXIMA = new BigDecimal("10000000000");
     private static final Set<GrupoOrcamentario> DESPESAS = Set.of(GrupoOrcamentario.DESPESA_FIXA_SAUDE,
             GrupoOrcamentario.APORTE_PREVIDENCIA, GrupoOrcamentario.GASTO_VARIAVEL);
 
@@ -56,8 +59,10 @@ public class ProjecaoTrienalService {
     public PremissaProjecaoResponse salvarPremissas(int exercicio, PremissaProjecaoRequest request) {
         validarTaxa(request.taxaReceitas(), "receitas");
         validarTaxa(request.taxaDespesas(), "despesas");
-        if (request.amortizacaoExtraAnual() == null || request.amortizacaoExtraAnual().signum() < 0) {
-            throw new RegraContabilException("PREMISSA_INVALIDA", "A amortização extraordinária anual não pode ser negativa");
+        if (request.amortizacaoExtraAnual() == null || request.amortizacaoExtraAnual().signum() < 0
+                || request.amortizacaoExtraAnual().compareTo(AMORTIZACAO_MAXIMA) >= 0) {
+            throw new RegraContabilException("PREMISSA_INVALIDA",
+                    "A amortização extraordinária anual deve ficar entre R$ 0 e R$ 10.000.000.000");
         }
         PremissaProjecao p = premissaRepository.findByExercicio(exercicio).orElseGet(() -> new PremissaProjecao(exercicio));
         p.setTaxaReceitas(request.taxaReceitas());
@@ -151,8 +156,9 @@ public class ProjecaoTrienalService {
     }
 
     private static void validarTaxa(BigDecimal taxa, String alvo) {
-        if (taxa == null || taxa.compareTo(BigDecimal.ONE.negate()) <= 0) {
-            throw new RegraContabilException("PREMISSA_INVALIDA", "A taxa de reajuste das " + alvo + " deve ser maior que −100%");
+        if (taxa == null || taxa.compareTo(BigDecimal.ONE.negate()) <= 0 || taxa.compareTo(TAXA_MAXIMA) >= 0) {
+            throw new RegraContabilException("PREMISSA_INVALIDA",
+                    "A taxa de reajuste das " + alvo + " deve ficar acima de −100% e abaixo de 1000%");
         }
     }
 }
