@@ -62,6 +62,7 @@ class PacoteAuditoriaTest {
         orcamentoService.novoItem(2027, pensao, "Pensão Ana", null, Titularidade.RAFAEL, GrupoOrcamentario.DESPESA_FIXA_SAUDE,
                 Collections.nCopies(12, new BigDecimal("366.24")));
         lancar(LocalDate.of(2027, 1, 5), "Salário", p(banco, Natureza.D, "5000.00"), p(salario, Natureza.C, "5000.00"));
+        lancar(LocalDate.of(2027, 1, 9), "-Tarifa pacote", p(pensao, Natureza.D, "1.00"), p(banco, Natureza.C, "1.00"));
         lancar(LocalDate.of(2027, 1, 8), "Pensão; Ana \"regular\"", p(pensao, Natureza.D, "366.24"), p(banco, Natureza.C, "366.24"));
     }
 
@@ -77,7 +78,7 @@ class PacoteAuditoriaTest {
         assertThat(p.bp().data()).isEqualTo(LocalDate.of(2027, 12, 31));
         assertThat(List.of(p.bo().periodicidade(), p.bf().periodicidade(), p.dfc().periodicidade(), p.dre().periodicidade()))
                 .containsOnly("ANO");
-        assertThat(p.diario()).hasSize(6);
+        assertThat(p.diario()).hasSize(8);
         assertThat(p.diario().get(0).origem()).isEqualTo(OrigemLancamento.ABERTURA);
         assertThat(p.diario()).anyMatch(d -> d.codigoConta().equals("3.2.1.01") && d.natureza() == Natureza.D
                 && d.valor().compareTo(new BigDecimal("366.24")) == 0);
@@ -112,8 +113,12 @@ class PacoteAuditoriaTest {
         assertThat(diario).startsWith("\uFEFFlancamentoId;data;historico;titularidade;origem;estornoDeId;codigoConta;"
                 + "tituloConta;natureza;valor;contratoId\r\n");
         assertThat(diario).contains("\"Pensão; Ana \"\"regular\"\"\"").contains(";366,24;").contains(";2027-01-08;");
-        assertThat(tabela(tabelas, "balancete").csv())
-                .startsWith("\uFEFFcodigo;titulo;tipo;nivel;saldoAnterior;debitos;creditos;saldoFinal\r\n");
+        assertThat(diario).contains(";'-Tarifa pacote;"); // o Excel leria como f\u00F3rmula sem o ap\u00F3strofo
+        assertThat(tabela(tabelas, "previsto-realizado").csv()).contains(";-366,24").doesNotContain("'-366");
+        String balancete = tabela(tabelas, "balancete").csv();
+        assertThat(balancete).startsWith("\uFEFFquadro;codigo;titulo;tipo;nivel;saldoAnterior;debitos;creditos;saldoFinal;valor\r\n");
+        assertThat(balancete).contains("Totais;;totalDebitos;").contains("Totais;;equilibrado;;;;;;;true\r\n");
+        assertThat(tabela(tabelas, "bp").csv()).contains("totalPassivoCirculante").contains("totalPassivoNaoCirculante");
         assertThat(tabela(tabelas, "bo").csv()).startsWith("\uFEFFquadro;referencia;titulo;nivel;");
     }
 

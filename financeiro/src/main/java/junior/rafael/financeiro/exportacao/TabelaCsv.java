@@ -64,6 +64,10 @@ public record TabelaCsv(String nome, List<String> colunas, List<List<Object>> li
             return "";
         }
         String texto = v instanceof BigDecimal b ? b.toPlainString().replace('.', ',') : v.toString();
+        // Texto que começa com = + - @ viraria fórmula no Excel ("-Tarifa", "+PIX"); números negativos ficam como estão
+        if (v instanceof String && !texto.isEmpty() && "=+-@\t\r".indexOf(texto.charAt(0)) >= 0) {
+            texto = "'" + texto;
+        }
         if (texto.contains(";") || texto.contains("\"") || texto.contains("\n") || texto.contains("\r")) {
             return "\"" + texto.replace("\"", "\"\"") + "\"";
         }

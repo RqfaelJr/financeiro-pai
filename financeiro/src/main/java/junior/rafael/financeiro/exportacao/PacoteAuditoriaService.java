@@ -91,7 +91,12 @@ public class PacoteAuditoriaService {
         DreResponse dre = p.dre();
         return List.of(
                 TabelaCsv.de("validacoes", p.validacoes(), Validacao.class),
-                TabelaCsv.de("balancete", p.balancete().linhas(), BalanceteResponse.LinhaBalancete.class),
+                TabelaCsv.deQuadros("balancete", quadros(
+                        "Contas", p.balancete().linhas(),
+                        "Totais", List.of(
+                                new Item("totalDebitos", p.balancete().totalDebitos()),
+                                new Item("totalCreditos", p.balancete().totalCreditos()),
+                                new Item("equilibrado", p.balancete().equilibrado())))),
                 TabelaCsv.deQuadros("bp", quadros(
                         "Ativo", bp.ativo(),
                         "Passivo Circulante", bp.passivoCirculante(),
@@ -101,6 +106,8 @@ public class PacoteAuditoriaService {
                                 new Item("resultadoExerciciosAnteriores", bp.resultadoExerciciosAnteriores()),
                                 new Item("resultadoExercicio", bp.resultadoExercicio()),
                                 new Item("totalAtivo", bp.totalAtivo()),
+                                new Item("totalPassivoCirculante", bp.totalPassivoCirculante()),
+                                new Item("totalPassivoNaoCirculante", bp.totalPassivoNaoCirculante()),
                                 new Item("totalPassivo", bp.totalPassivo()),
                                 new Item("totalPatrimonioLiquido", bp.totalPatrimonioLiquido()),
                                 new Item("totalPassivoEPatrimonioLiquido", bp.totalPassivoEPatrimonioLiquido()),
