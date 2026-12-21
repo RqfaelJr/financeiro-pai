@@ -135,8 +135,8 @@ Implementação:
 
 ## Fase 3 — fevereiro/2027 em diante
 
-- [ ] **BO:** receitas previstas × realizadas e despesas fixadas × realizadas, com indicador BALANCEADO
-- [ ] **BF:** ingressos × dispêndios e variação do caixa, com indicador EQUILIBRADO
+- [x] **BO:** receitas previstas × realizadas e despesas fixadas × realizadas, com indicador BALANCEADO. `GET /api/v1/relatorios/bo?periodicidade=&ano=&periodo=&titularidade=`; Quadros I a III da aba BO da planilha; previsão inicial = grade sem as alterações orçamentárias. Decisões (16/12/2026): receita da folha = bruto; parcela cheia (juros + amortização) na 4.1, excedente na 4.2; aporte de previdência na 4.3; VA, abertura e ajustes de contrato fora; empenhada = liquidada = paga. Design: [2026-12-16-bo-bf-design.md](superpowers/specs/2026-12-16-bo-bf-design.md)
+- [x] **BF:** ingressos × dispêndios e variação do caixa, com indicador EQUILIBRADO. `GET /api/v1/relatorios/bf?…`; caixa = 1.1.1.x; efeito de cada lançamento rateado pelas contrapartidas; colunas período atual e anterior
 - [ ] **DFC:** movimentos das contas 1.1.1.x classificados pela DFC da contrapartida (operacional, investimento, financiamento), conciliados com o BF (CONCILIADO)
 - [ ] **Projeção trienal AFO (2027–2029):** taxas de reajuste configuráveis; parcelas derivadas dos contratos; Simulador de Impacto Trienal para novos projetos
 - [ ] **Exportação:** `GET /api/v1/exportacao/pacote-auditoria?exercicio=2027` em JSON e CSVs individuais (Balancete, BP, BO, BF, DFC, Razão, Previsto × Realizado)

@@ -178,6 +178,19 @@ class ImportacaoServiceTest {
     }
 
     @Test
+    void regravarAAberturaDuasVezesNaMesmaTransacaoNaoDuplicaPartidas() throws IOException {
+        importacaoService.importar(pacote(), false);
+        Long banco = contaRepository.findByCodigo("1.1.1.01").orElseThrow().getId();
+
+        aberturaService.definirSaldoInicial(banco, Titularidade.COMUM, new BigDecimal("1500.00"));
+        aberturaService.definirSaldoInicial(banco, Titularidade.COMUM, new BigDecimal("1600.00"));
+        aberturaService.definirSaldoInicial(banco, Titularidade.COMUM, new BigDecimal("1700.00"));
+
+        assertThat(contaService.saldo("1.1.1.01", ABERTURA)).isEqualByComparingTo("1700.00");
+        assertThat(contaService.saldo("2", ABERTURA)).isEqualByComparingTo(contaService.saldo("1", ABERTURA));
+    }
+
+    @Test
     void passivoExigivelDaAberturaEhASomaDosContratosDeCadaConta() throws IOException {
         importacaoService.importar(pacote(), false);
 

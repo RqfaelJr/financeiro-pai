@@ -107,6 +107,43 @@ public interface PartidaRepository extends JpaRepository<Partida, Long> {
     List<Object[]> parcelasPagasPorContrato(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
                                             @Param("parcela") OrigemLancamento parcela, @Param("debito") Natureza debito);
 
+    /** Partidas dos lançamentos do período, com lançamento, conta, estornado e contrato, agrupáveis por lançamento. */
+    @Query("""
+            select p from Partida p
+            join fetch p.lancamento l
+            join fetch p.conta c
+            left join fetch l.estornoDe
+            left join fetch p.contrato
+            where l.data between :inicio and :fim
+              and l.titularidade in :titularidades
+            order by l.id, p.id
+            """)
+    List<Partida> doPeriodo(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
+                            @Param("titularidades") Collection<Titularidade> titularidades);
+
+    /** Caixa (1.1.1.x) no início do período: tudo antes dele mais a abertura, que é datada no próprio período. */
+    @Query("""
+            select coalesce(sum(case when p.natureza = :debito then p.valor else -p.valor end), 0)
+            from Partida p
+            where p.conta.codigo like '1.1.1.%'
+              and p.lancamento.titularidade in :titularidades
+              and (p.lancamento.data < :inicio or (p.lancamento.origem = :abertura and p.lancamento.data <= :fim))
+            """)
+    BigDecimal caixaNoInicio(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
+                             @Param("titularidades") Collection<Titularidade> titularidades,
+                             @Param("abertura") OrigemLancamento abertura, @Param("debito") Natureza debito);
+
+    /** Caixa (1.1.1.x) no fim do dia. */
+    @Query("""
+            select coalesce(sum(case when p.natureza = :debito then p.valor else -p.valor end), 0)
+            from Partida p
+            where p.conta.codigo like '1.1.1.%'
+              and p.lancamento.titularidade in :titularidades
+              and p.lancamento.data <= :ate
+            """)
+    BigDecimal caixaAte(@Param("ate") LocalDate ate, @Param("titularidades") Collection<Titularidade> titularidades,
+                        @Param("debito") Natureza debito);
+
     /** Σ créditos − Σ débitos das partidas vinculadas ao contrato. */
     @Query("""
             select coalesce(sum(case when p.natureza = :debito then -p.valor else p.valor end), 0)
