@@ -119,6 +119,9 @@ public class LancamentoService {
         Lancamento lancamento = buscar(id);
         exigirAlteravel(lancamento);
         preencher(lancamento, request, contasUsadas(lancamento));
+        // Grava já a troca de partidas: sem isso, uma segunda edição na mesma transação (ex.: regravar a abertura
+        // de novo) deixava as partidas da primeira órfãs no banco, duplicando saldos
+        lancamentoRepository.flush();
         return lancamento;
     }
 

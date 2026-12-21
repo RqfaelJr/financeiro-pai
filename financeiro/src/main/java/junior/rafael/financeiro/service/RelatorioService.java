@@ -10,7 +10,6 @@ import junior.rafael.financeiro.domain.lancamento.OrigemLancamento;
 import junior.rafael.financeiro.domain.lancamento.Partida;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.exception.RecursoNaoEncontradoException;
-import junior.rafael.financeiro.exception.RegraContabilException;
 import junior.rafael.financeiro.repository.ContaRepository;
 import junior.rafael.financeiro.repository.ContratoPassivoRepository;
 import junior.rafael.financeiro.repository.PartidaRepository;
@@ -139,24 +138,9 @@ public class RelatorioService {
      * contábil (4.2 é sempre 1.2) e a da conta, a ordem dela no grupo; linhas sem valor no período nem no ano somem.
      */
     public DreResponse dre(Periodicidade periodicidade, int ano, Integer periodo, Titularidade titularidade) {
-        LocalDate inicio;
-        LocalDate fim;
-        switch (periodicidade) {
-            case MES -> {
-                exigirPeriodo(periodo, 12, "mês");
-                inicio = LocalDate.of(ano, periodo, 1);
-                fim = YearMonth.of(ano, periodo).atEndOfMonth();
-            }
-            case TRIMESTRE -> {
-                exigirPeriodo(periodo, 4, "trimestre");
-                inicio = LocalDate.of(ano, (periodo - 1) * 3 + 1, 1);
-                fim = YearMonth.of(ano, periodo * 3).atEndOfMonth();
-            }
-            default -> {
-                inicio = LocalDate.of(ano, 1, 1);
-                fim = LocalDate.of(ano, 12, 31);
-            }
-        }
+        PeriodoRelatorio p = PeriodoRelatorio.de(periodicidade, ano, periodo);
+        LocalDate inicio = p.inicio();
+        LocalDate fim = p.fim();
         Movimentos doPeriodo = movimentos(inicio, fim, titularidade);
         Movimentos doAno = movimentos(LocalDate.of(ano, 1, 1), fim, titularidade);
         List<Conta> contas = contaRepository.findAllByOrderByCodigo();
@@ -217,12 +201,6 @@ public class RelatorioService {
             return null;
         }
         return new DreResponse.LinhaDre(referencia, codigo, titulo, nivel, valor, acumulado);
-    }
-
-    private static void exigirPeriodo(Integer periodo, int maximo, String nome) {
-        if (periodo == null || periodo < 1 || periodo > maximo) {
-            throw new RegraContabilException("PERIODO_INVALIDO", "Informe o " + nome + " entre 1 e " + maximo);
-        }
     }
 
     /** Parte de longo prazo dos contratos, somada por conta: saldo − parcelas que vencem nos 12 meses seguintes. */
