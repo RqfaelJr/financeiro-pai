@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 @Service
@@ -90,6 +91,16 @@ public class ContaService {
                     "Só despesas (classe 3) consomem o teto de gastos variáveis, não " + codigo);
         }
         return variavel;
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> idsMovimentadas() {
+        return partidaRepository.idsDeContasMovimentadas();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean movimentada(Conta conta) {
+        return partidaRepository.existsByConta(conta);
     }
 
     @Transactional

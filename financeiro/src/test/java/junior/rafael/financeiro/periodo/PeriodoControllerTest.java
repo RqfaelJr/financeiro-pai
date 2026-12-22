@@ -46,9 +46,24 @@ class PeriodoControllerTest {
                 null, null, List.of(new PartidaRequest(luz.getId(), Natureza.D, new BigDecimal("300.00")),
                 new PartidaRequest(banco.getId(), Natureza.C, new BigDecimal("300.00")))));
 
-        mvc.perform(post("/api/v1/periodos/2027-01/fechar"))
+        // Conta com lançamento sai do plano por inativação: a listagem avisa a tela
+        mvc.perform(get("/api/v1/contas"))
+                .andExpect(jsonPath("$[?(@.codigo == '1.1.1.01')].movimentada").value(true));
+
+        mvc.perform(get("/api/v1/periodos/2027-01/pre-validacao"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.fechados[0]").value("2027-01"));
+                .andExpect(jsonPath("$.podeFechar").value(true))
+                .andExpect(jsonPath("$.bloqueios.length()").value(7))
+                .andExpect(jsonPath("$.resumo.saldoBanco").value(-300.00));
+        mvc.perform(post("/api/v1/periodos/2027-01/fechar"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.codigo").value("CONCILIACAO_OBRIGATORIA"));
+        mvc.perform(post("/api/v1/periodos/2027-01/fechar").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"saldoBancoConferido\":true,\"parcelasConferidas\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.protocolo").value(org.hamcrest.Matchers.matchesPattern("SCF-2027-01-[A-Z2-9]{6}")))
+                .andExpect(jsonPath("$.fechados[0]").value("2027-01"))
+                .andExpect(jsonPath("$.historico[0].protocolo").exists());
         mvc.perform(delete("/api/v1/lancamentos/{id}", l.getId()))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.codigo").value("PERIODO_FECHADO"));

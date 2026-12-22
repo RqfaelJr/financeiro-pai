@@ -62,9 +62,22 @@ function linhaConta(c) {
     <td class="acoes acoes-compactas">
       <button type="button" class="btn btn-sm" onclick="modalConta(${c.id})">Editar</button>
       ${analitica && patrimonial && c.status === "ATIVA" ? `<button type="button" class="btn btn-sm" onclick="modalSaldoInicial(${c.id})">Saldo inicial</button>` : ""}
-      ${analitica && c.status === "ATIVA" ? `<button type="button" class="btn btn-sm" onclick="inativarConta(${c.id})">Inativar</button>` : ""}
-      <button type="button" class="btn btn-sm btn-danger-soft" onclick="excluirConta(${c.id})">Excluir</button>
+      ${botaoRemover(c)}
     </td></tr>`;
+}
+
+/**
+ * Um botão só para tirar a conta do plano (Manual, Anexo I, A1.3 item 5): com lançamentos, Inativar (preserva o Razão);
+ * sem lançamentos, Excluir. Sintética com contas abaixo e conta já inativa não mostram botão.
+ */
+function botaoRemover(c) {
+  if (c.movimentada) {
+    return c.status === "ATIVA"
+      ? `<button type="button" class="btn btn-sm btn-danger-soft" title="Tem lançamentos: sai do plano por inativação" onclick="inativarConta(${c.id})">Inativar</button>`
+      : "";
+  }
+  if (contas.some(x => x.codigoPai === c.codigo)) return "";
+  return `<button type="button" class="btn btn-sm btn-danger-soft" title="Sem lançamentos: pode ser excluída" onclick="excluirConta(${c.id})">Excluir</button>`;
 }
 
 function modalConta(id) {

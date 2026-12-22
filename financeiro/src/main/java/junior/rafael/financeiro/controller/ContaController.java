@@ -1,5 +1,6 @@
 package junior.rafael.financeiro.controller;
 
+import junior.rafael.financeiro.domain.conta.Conta;
 import junior.rafael.financeiro.request.ContaRequest;
 import junior.rafael.financeiro.response.ContaResponse;
 import junior.rafael.financeiro.request.SaldoInicialRequest;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/contas")
@@ -25,19 +27,21 @@ public class ContaController {
     @Transactional(readOnly = true)
     public List<ContaResponse> listar(@RequestParam(defaultValue = "false") boolean lancaveis) {
         var contas = lancaveis ? contaService.listarLancaveis() : contaService.listar();
-        return contas.stream().map(ContaResponse::fromEntity).toList();
+        Set<Long> movimentadas = contaService.idsMovimentadas();
+        return contas.stream().map(c -> ContaResponse.fromEntity(c, movimentadas.contains(c.getId()))).toList();
     }
 
     @PostMapping
     @Transactional
     public ResponseEntity<ContaResponse> criar(@RequestBody ContaRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ContaResponse.fromEntity(contaService.criar(request)));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ContaResponse.fromEntity(contaService.criar(request), false));
     }
 
     @PutMapping("/{id}")
     @Transactional
     public ContaResponse editar(@PathVariable Long id, @RequestBody ContaRequest request) {
-        return ContaResponse.fromEntity(contaService.editar(id, request));
+        Conta conta = contaService.editar(id, request);
+        return ContaResponse.fromEntity(conta, contaService.movimentada(conta));
     }
 
     @PostMapping("/{id}/inativar")

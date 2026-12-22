@@ -7,7 +7,10 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** Registro de cada fechamento e reabertura de mês; a reabertura guarda a justificativa. */
+/**
+ * Registro de cada fechamento e reabertura de mês; a reabertura guarda a justificativa e o fechamento, o protocolo de
+ * auditoria (SCF-AAAA-MM-XXXXXX), que vai também no Pacote de Auditoria.
+ */
 @Entity
 @Getter
 @NoArgsConstructor
@@ -32,10 +35,18 @@ public class HistoricoPeriodo {
     @Column(nullable = false)
     private LocalDateTime registradoEm;
 
+    @Column(unique = true, length = 20)
+    private String protocolo;
+
     public HistoricoPeriodo(LocalDate competencia, Acao acao, String justificativa) {
+        this(competencia, acao, justificativa, null);
+    }
+
+    public HistoricoPeriodo(LocalDate competencia, Acao acao, String justificativa, String protocolo) {
         this.competencia = competencia;
         this.acao = acao;
         this.justificativa = justificativa;
+        this.protocolo = protocolo;
         this.registradoEm = LocalDateTime.now();
     }
 }
