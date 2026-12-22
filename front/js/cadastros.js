@@ -68,16 +68,22 @@ function linhaConta(c) {
 
 /**
  * Um botão só para tirar a conta do plano (Manual, Anexo I, A1.3 item 5): com lançamentos, Inativar (preserva o Razão);
- * sem lançamentos, Excluir. Sintética com contas abaixo e conta já inativa não mostram botão.
+ * sem lançamentos, Excluir. Conta inativa mostra sempre Reativar, para nunca ficar travada.
  */
 function botaoRemover(c) {
+  const reativar = c.status === "INATIVA"
+    ? `<button type="button" class="btn btn-sm" onclick="reativarConta(${c.id})">Reativar</button>` : "";
   if (c.movimentada) {
-    return c.status === "ATIVA"
-      ? `<button type="button" class="btn btn-sm btn-danger-soft" title="Tem lançamentos: sai do plano por inativação" onclick="inativarConta(${c.id})">Inativar</button>`
-      : "";
+    return reativar || `<button type="button" class="btn btn-sm btn-danger-soft" title="Tem lançamentos: sai do plano por inativação" onclick="inativarConta(${c.id})">Inativar</button>`;
   }
-  if (contas.some(x => x.codigoPai === c.codigo)) return "";
-  return `<button type="button" class="btn btn-sm btn-danger-soft" title="Sem lançamentos: pode ser excluída" onclick="excluirConta(${c.id})">Excluir</button>`;
+  if (contas.some(x => x.codigoPai === c.codigo)) return reativar;
+  return reativar + `<button type="button" class="btn btn-sm btn-danger-soft" title="Sem lançamentos: pode ser excluída" onclick="excluirConta(${c.id})">Excluir</button>`;
+}
+
+function resumoConta(c) {
+  return [["Código", escapeHtml(c.codigo)], ["Título", escapeHtml(c.titulo)],
+    ["Tipo", c.tipo === "SINTETICA" ? "Sintética" : "Analítica"], ["Status", c.status === "ATIVA" ? "Ativa" : "Inativa"],
+    ["Lançamentos", c.movimentada ? "Sim" : "Nenhum"]];
 }
 
 function modalConta(id) {
@@ -144,14 +150,40 @@ async function salvarSaldoInicial(id) {
   if (ok) { fecharModal(); toast("Saldo inicial gravado no lançamento de abertura."); }
 }
 
-async function inativarConta(id) {
-  const ok = await tentar(async () => { await api(`/contas/${id}/inativar`, { method: "POST" }); return true; });
-  if (ok) { toast("Conta inativada."); render(); }
+function inativarConta(id) {
+  const c = contas.find(x => x.id === id);
+  confirmarAcao({
+    titulo: `Inativar conta ${c.codigo}`,
+    resumo: resumoConta(c),
+    aviso: "A conta sai das telas de lançamento e continua no Razão e nos demonstrativos. Conta patrimonial (classes 1 e 2) "
+      + "precisa estar com saldo R$ 0,00. Dá para reativar depois.",
+    rotulo: "Confirmar inativação",
+    perigo: true,
+    acao: async () => { await api(`/contas/${id}/inativar`, { method: "POST" }); toast("Conta inativada."); render(); }
+  });
 }
 
-async function excluirConta(id) {
-  const ok = await tentar(async () => { await api(`/contas/${id}`, { method: "DELETE" }); return true; });
-  if (ok) { toast("Conta excluída."); render(); }
+function excluirConta(id) {
+  const c = contas.find(x => x.id === id);
+  confirmarAcao({
+    titulo: `Excluir conta ${c.codigo}`,
+    resumo: resumoConta(c),
+    aviso: "A conta não tem lançamentos e será apagada do plano de vez.",
+    rotulo: "Confirmar exclusão",
+    perigo: true,
+    acao: async () => { await api(`/contas/${id}`, { method: "DELETE" }); toast("Conta excluída."); render(); }
+  });
+}
+
+function reativarConta(id) {
+  const c = contas.find(x => x.id === id);
+  confirmarAcao({
+    titulo: `Reativar conta ${c.codigo}`,
+    resumo: resumoConta(c),
+    aviso: "A conta volta a aparecer nas telas de lançamento.",
+    rotulo: "Confirmar reativação",
+    acao: async () => { await api(`/contas/${id}/reativar`, { method: "POST" }); toast("Conta reativada."); render(); }
+  });
 }
 
 /* ------------------------------ Contratos ------------------------------ */

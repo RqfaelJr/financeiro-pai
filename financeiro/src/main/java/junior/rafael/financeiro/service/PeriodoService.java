@@ -1,5 +1,6 @@
 package junior.rafael.financeiro.service;
 
+import junior.rafael.financeiro.configuration.ModoEnsaio;
 import junior.rafael.financeiro.domain.periodo.HistoricoPeriodo;
 import junior.rafael.financeiro.domain.periodo.HistoricoPeriodo.Acao;
 import junior.rafael.financeiro.domain.periodo.PeriodoFechado;
@@ -13,13 +14,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.YearMonth;
 
 /**
  * Fechamento mensal (Manual 5.3.1, etapa 4, e 5.4, item 3). Os meses fecham em ordem a partir de jan/2027 e
- * reabrem do último para trás, sempre com justificativa. Fechar exige a transitória da folha (1.1.3.01) zerada e gera
- * o protocolo de auditoria do fechamento. A pré-validação completa e a conciliação ficam no FechamentoService.
+ * reabrem do último para trás, sempre com justificativa (mínimo de 15 caracteres; o protocolo reaberto fica no
+ * histórico). Fechar exige o mês encerrado (hoje ≥ último dia; o modo ensaio desliga essa trava) e a transitória da
+ * folha (1.1.3.01) zerada, e gera um protocolo de auditoria novo a cada fechamento. A pré-validação completa e a conciliação ficam no FechamentoService.
  */
 @Service
 @RequiredArgsConstructor
@@ -30,10 +34,13 @@ public class PeriodoService {
     /** Sem 0/O e 1/I/L, para o protocolo ser lido e digitado sem ambiguidade. */
     private static final String ALFABETO_PROTOCOLO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     private static final SecureRandom ALEATORIO = new SecureRandom();
+    static final int JUSTIFICATIVA_MINIMA = 15;
 
     private final PeriodoFechadoRepository periodoRepository;
     private final HistoricoPeriodoRepository historicoRepository;
     private final ContaService contaService;
+    private final Clock relogio;
+    private final ModoEnsaio modoEnsaio;
 
     @Transactional(readOnly = true)
     public boolean estaFechado(LocalDate data) {
@@ -46,6 +53,10 @@ public class PeriodoService {
         RegraContabilException impedimento = impedimentoDeOrdem(mes);
         if (impedimento != null) {
             throw impedimento;
+        }
+        RegraContabilException emAndamento = impedimentoDeData(mes);
+        if (emAndamento != null) {
+            throw emAndamento;
         }
         BigDecimal transitoria = saldoTransitoria(mes);
         if (transitoria.signum() != 0) {
@@ -72,6 +83,20 @@ public class PeriodoService {
         return null;
     }
 
+    /** Mês ainda em andamento (hoje antes do último dia); nulo quando já pode fechar ou no modo ensaio. */
+    public RegraContabilException impedimentoDeData(YearMonth mes) {
+        LocalDate ultimoDia = mes.atEndOfMonth();
+        if (modoEnsaio.ativo() || !LocalDate.now(relogio).isBefore(ultimoDia)) {
+            return null;
+        }
+        return new RegraContabilException("MES_EM_ANDAMENTO", "O mês " + rotulo(mes) + " ainda está em andamento; o fechamento "
+                + "libera em " + ultimoDia.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+    }
+
+    public boolean modoEnsaio() {
+        return modoEnsaio.ativo();
+    }
+
     @Transactional(readOnly = true)
     public BigDecimal saldoTransitoria(YearMonth mes) {
         return contaService.saldo(CONTA_TRANSITORIA, mes.atEndOfMonth());
@@ -95,6 +120,10 @@ public class PeriodoService {
         if (justificativa == null || justificativa.isBlank()) {
             throw new RegraContabilException("JUSTIFICATIVA_OBRIGATORIA", "Informe a justificativa da reabertura");
         }
+        if (justificativa.trim().length() < JUSTIFICATIVA_MINIMA) {
+            throw new RegraContabilException("JUSTIFICATIVA_CURTA", "Descreva o motivo da reabertura com pelo menos "
+                    + JUSTIFICATIVA_MINIMA + " caracteres");
+        }
         LocalDate competencia = mes.atDay(1);
         PeriodoFechado periodo = periodoRepository.findByCompetencia(competencia)
                 .orElseThrow(() -> new RegraContabilException("PERIODO_ABERTO", "O mês " + rotulo(mes) + " não está fechado"));
@@ -102,8 +131,12 @@ public class PeriodoService {
             throw new RegraContabilException("REABERTURA_FORA_DE_ORDEM",
                     "Reabra antes os meses fechados depois de " + rotulo(mes));
         }
+        // O fechamento reaberto continua no histórico; a reabertura aponta o protocolo dele
+        String protocoloReaberto = historicoRepository
+                .findFirstByCompetenciaAndAcaoOrderByRegistradoEmDescIdDesc(competencia, Acao.FECHAMENTO)
+                .map(HistoricoPeriodo::getProtocolo).orElse(null);
         periodoRepository.delete(periodo);
-        historicoRepository.save(new HistoricoPeriodo(competencia, Acao.REABERTURA, justificativa.trim()));
+        historicoRepository.save(HistoricoPeriodo.reabertura(competencia, justificativa.trim(), protocoloReaberto));
     }
 
     @Transactional(readOnly = true)

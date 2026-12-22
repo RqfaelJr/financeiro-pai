@@ -1,0 +1,50 @@
+[
+  {
+    "data": "2026-12-22",
+    "titulo": "Travas de segurança do fechamento e das exclusões",
+    "itens": [
+      "Fechamento só depois do último dia do mês (modo ensaio desliga a trava)",
+      "Reabertura com justificativa de no mínimo 15 caracteres; o protocolo reaberto fica no histórico",
+      "Confirmação com resumo antes de excluir lançamento e excluir, inativar ou reativar conta",
+      "Conta patrimonial só inativa com saldo zerado; contas inativas podem ser reativadas",
+      "Backup do banco a cada fechamento e sob demanda na tela Importação / Exportação"
+    ]
+  },
+  {
+    "data": "2026-12-22",
+    "titulo": "Modal de Fechamento com protocolo de auditoria",
+    "itens": [
+      "Pré-validação (transitória 1.1.3.01, Balancete, BP, BO, BF e DFC) e alertas de salário e teto variável",
+      "Conciliação obrigatória com o extrato do BB e das parcelas e faturas",
+      "Protocolo SCF-AAAA-MM-XXXXXX no histórico e no Pacote de Auditoria (fechamentos.csv)",
+      "Botão único Inativar/Excluir no Plano de Contas"
+    ]
+  },
+  {
+    "data": "2026-12-22",
+    "titulo": "Ajustes pré-carga",
+    "itens": [
+      "Colunas Ref. e Conta no BP, BO, BF e DFC",
+      "Aba Previsto × Realizado em Relatórios",
+      "Selo Sobre o Sistema com as versões compatíveis",
+      "Filtro do Balancete e do Razão, grade do Orçamento e ajustes de tela"
+    ]
+  },
+  {
+    "data": "2026-12-21",
+    "titulo": "Fase 3: demonstrativos e auditoria",
+    "itens": [
+      "Balanço Orçamentário, Balanço Financeiro e DFC",
+      "Projeção trienal AFO (2027–2029) com simulador de impacto",
+      "Pacote de Auditoria (JSON e CSVs) e ensaio geral da carga"
+    ]
+  },
+  {
+    "data": "2026-12-09",
+    "titulo": "Fases 1 e 2: núcleo contábil, orçamento e normas",
+    "itens": [
+      "Plano de contas, partidas dobradas, carga inicial e contratos de passivo (Método Avalanche)",
+      "Orçamento 2027, DRE, fechamento mensal, radar M/M+1/M+2 e tetos da Norma 3"
+    ]
+  }
+]

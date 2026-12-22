@@ -115,9 +115,10 @@ class FechamentoMensalTest {
         periodoService.fechar(FEV);
         assertRegra(() -> periodoService.fechar(FEV), "PERIODO_JA_FECHADO");
 
-        assertRegra(() -> periodoService.reabrir(JAN, "Corrigir luz"), "REABERTURA_FORA_DE_ORDEM");
+        assertRegra(() -> periodoService.reabrir(JAN, "Corrigir a conta de luz"), "REABERTURA_FORA_DE_ORDEM");
         assertRegra(() -> periodoService.reabrir(FEV, "  "), "JUSTIFICATIVA_OBRIGATORIA");
-        assertRegra(() -> periodoService.reabrir(MAR, "x"), "PERIODO_ABERTO");
+        assertRegra(() -> periodoService.reabrir(FEV, "  Luz errada   "), "JUSTIFICATIVA_CURTA");
+        assertRegra(() -> periodoService.reabrir(MAR, "Março ainda nem fechou"), "PERIODO_ABERTO");
 
         periodoService.reabrir(FEV, "Conta de luz lançada com valor errado");
 

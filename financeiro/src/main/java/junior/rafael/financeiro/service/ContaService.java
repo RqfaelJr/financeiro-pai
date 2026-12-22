@@ -103,9 +103,27 @@ public class ContaService {
         return partidaRepository.existsByConta(conta);
     }
 
+    /**
+     * Conta patrimonial (classes 1 e 2) só inativa com saldo zerado: senão o saldo some das telas de lançamento e
+     * continua no BP. Contas de resultado (3 e 4) acumulam o histórico do exercício e inativam com qualquer saldo.
+     */
     @Transactional
     public void inativar(Long id) {
-        buscar(id).setStatus(StatusConta.INATIVA);
+        Conta conta = buscar(id);
+        String codigo = conta.getCodigo();
+        if (codigo.startsWith("1.") || codigo.startsWith("2.")) {
+            BigDecimal saldo = saldo(codigo, LocalDate.of(9999, 12, 31));
+            if (saldo.signum() != 0) {
+                throw new RegraContabilException("CONTA_COM_SALDO", "A conta " + codigo + " tem saldo de R$ " + saldo
+                        + "; zere o saldo (transferência ou baixa) antes de inativar");
+            }
+        }
+        conta.setStatus(StatusConta.INATIVA);
+    }
+
+    @Transactional
+    public void reativar(Long id) {
+        buscar(id).setStatus(StatusConta.ATIVA);
     }
 
     @Transactional

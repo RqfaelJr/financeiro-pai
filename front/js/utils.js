@@ -38,6 +38,7 @@ function montarLayout(rotaAtiva, contexto) {
         <div class="sidebar-footer">
           <strong>Exercício Base: 2027</strong><br />
           Titulares: <em>RAFAEL</em>, <em>MARISA</em>, <em>COMUM</em><br />
+          <span id="versoesRodape" class="versoes-rodape"></span>
           <a class="sobre-link no-print" id="btnSobre">ℹ️ Sobre o Sistema</a>
         </div>
       </aside>
@@ -57,6 +58,7 @@ function montarLayout(rotaAtiva, contexto) {
   document.getElementById("btnMenuToggle").addEventListener("click", () =>
     document.getElementById("sidebar").classList.toggle("open"));
   document.getElementById("btnSobre").addEventListener("click", abrirSobre);
+  carregarRodape();
   document.getElementById("modalClose").addEventListener("click", fecharModal);
   document.getElementById("modalBackdrop").addEventListener("click", e => {
     if (e.target.id === "modalBackdrop") fecharModal();
@@ -72,22 +74,72 @@ function abrirModal({ titulo, corpo, rodape }) {
   document.getElementById("modalBackdrop").classList.add("open");
 }
 
-/** Selo "Sobre o Sistema": versões compatíveis vigentes dos documentos de referência (GET /sistema/sobre). */
+let sobreCache = null;
+
+async function obterSobre() {
+  if (!sobreCache) sobreCache = await api("/sistema/sobre");
+  return sobreCache;
+}
+
+/** Rodapé do menu com as versões vigentes e o aviso de modo ensaio na barra do topo. */
+async function carregarRodape() {
+  let s;
+  try { s = await obterSobre(); } catch (e) { return; }
+  document.getElementById("versoesRodape").textContent =
+    `MGS ${s.manualRegras} · PCF ${s.pcasp} · POA ${s.orcamento} · PCS ${s.planilha}`;
+  if (s.modoEnsaio) {
+    document.getElementById("topbarRight").insertAdjacentHTML("afterbegin",
+      `<span class="badge badge-danger" title="Trava de data do fechamento desligada (SCF_ENSAIO)">MODO ENSAIO</span>`);
+  }
+}
+
+/** Selo "Sobre o Sistema": versões compatíveis vigentes e changelog (GET /sistema/sobre). */
 async function abrirSobre() {
-  const s = await tentar(() => api("/sistema/sobre"));
+  const s = await tentar(obterSobre);
   if (!s) return;
   const linha = (rotulo, versao) => `<tr><td>${rotulo}</td><td>${escapeHtml(versao)}</td></tr>`;
   abrirModal({
     titulo: "Sobre o Sistema",
     corpo: `<p><strong>${escapeHtml(s.sistema)}</strong> — exercício base ${s.exercicioBase}</p>
+      ${s.modoEnsaio ? `<p><span class="badge badge-danger">MODO ENSAIO</span> trava de data do fechamento desligada.</p>` : ""}
       <p class="page-subtitle" style="margin-bottom:8px">Versões compatíveis vigentes:</p>
       <div class="table-wrap"><table class="sobre-versoes"><tbody>
         ${linha("Manual de Regras (MGS)", s.manualRegras)}
         ${linha("Plano de Contas PCASP Familiar (PCF)", s.pcasp)}
         ${linha("Orçamento (POA)", s.orcamento)}
-        ${linha("Planilha Painel de Controle", s.planilha)}
-      </tbody></table></div>`
+        ${linha("Planilha Painel de Controle (PCS)", s.planilha)}
+      </tbody></table></div>
+      <h4 style="margin-top:14px">Histórico de mudanças</h4>
+      <div class="changelog">${s.changelog.map(e => `<div class="changelog-item">
+        <strong>${formatDateBR(e.data)} — ${escapeHtml(e.titulo)}</strong>
+        <ul>${e.itens.map(i => `<li>${escapeHtml(i)}</li>`).join("")}</ul></div>`).join("")}</div>`
   });
+}
+
+let acaoConfirmada = null;
+
+/**
+ * Confirmação antes de excluir, inativar ou reativar: nunca em 1 clique. resumo: pares [rótulo, valor em HTML];
+ * perigo deixa o botão vermelho. A ação roda só no clique de confirmar.
+ */
+function confirmarAcao({ titulo, resumo, aviso, rotulo, perigo, acao }) {
+  acaoConfirmada = acao;
+  abrirModal({
+    titulo,
+    corpo: `<div class="table-wrap"><table class="resumo-confirmacao"><tbody>
+        ${resumo.map(([r, v]) => `<tr><th>${r}</th><td>${v}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${aviso ? `<p class="page-subtitle" style="margin-top:12px">${aviso}</p>` : ""}`,
+    rodape: `<button type="button" class="btn" onclick="fecharModal()">Cancelar</button>
+      <button type="button" class="btn ${perigo ? "btn-danger" : "btn-primary"}" id="btnConfirmarAcao" onclick="executarAcaoConfirmada()">${rotulo}</button>`
+  });
+}
+
+async function executarAcaoConfirmada() {
+  const botao = document.getElementById("btnConfirmarAcao");
+  botao.disabled = true;
+  const ok = await tentar(async () => { await acaoConfirmada(); return true; });
+  if (ok) fecharModal(); else botao.disabled = false;
 }
 
 function fecharModal() {

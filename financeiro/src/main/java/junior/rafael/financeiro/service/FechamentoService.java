@@ -22,7 +22,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Modal de Fechamento (Manual 5.3.1, etapa 4: conciliação com o extrato, transitória zerada e BF == DFC):
+ * Modal de Fechamento (Manual 5.3.1, etapa 4: conciliação com o extrato, transitória zerada e BF == DFC), com a trava
+ * de data do PeriodoService:
  * pré-validação do mês, conciliação declarada e fechamento com protocolo de auditoria.
  */
 @Service
@@ -51,6 +52,10 @@ public class FechamentoService {
         RegraContabilException ordem = periodoService.impedimentoDeOrdem(mes);
         bloqueios.add(new Verificacao("ORDEM", "Mês é o próximo a fechar", ordem == null,
                 ordem == null ? null : ordem.getMessage()));
+        RegraContabilException emAndamento = periodoService.impedimentoDeData(mes);
+        bloqueios.add(new Verificacao("DATA", "Mês encerrado (hoje ≥ último dia do mês)", emAndamento == null,
+                emAndamento != null ? emAndamento.getMessage()
+                        : periodoService.modoEnsaio() ? "Trava de data desligada: modo ensaio (SCF_ENSAIO)" : null));
         BigDecimal transitoria = periodoService.saldoTransitoria(mes);
         bloqueios.add(new Verificacao("TRANSITORIA", "Transitória da folha (1.1.3.01) zerada", transitoria.signum() == 0,
                 transitoria.signum() == 0 ? null : "Saldo de R$ " + transitoria + " no fim do mês; repasse a folha"));
@@ -96,13 +101,13 @@ public class FechamentoService {
             throw new RegraContabilException("CONCILIACAO_OBRIGATORIA", "Confirme a conferência do saldo da 1.1.1.01 "
                     + "com o extrato do BB e das parcelas e faturas antes de fechar " + PeriodoService.rotulo(mes));
         }
-        // Ordem e transitória mantêm os códigos de erro próprios do PeriodoService
+        // Ordem, data e transitória mantêm os códigos de erro próprios do PeriodoService
         RegraContabilException ordem = periodoService.impedimentoDeOrdem(mes);
         if (ordem != null) {
             throw ordem;
         }
         List<Verificacao> falhas = preValidacao(mes).bloqueios().stream()
-                .filter(v -> !v.ok() && !v.codigo().equals("TRANSITORIA")).toList();
+                .filter(v -> !v.ok() && !v.codigo().equals("TRANSITORIA") && !v.codigo().equals("DATA")).toList();
         if (!falhas.isEmpty()) {
             throw new RegraContabilException("FECHAMENTO_BLOQUEADO", "Não é possível fechar " + PeriodoService.rotulo(mes)
                     + ": " + falhas.stream().map(Verificacao::descricao).collect(Collectors.joining("; ")) + " — falhou");

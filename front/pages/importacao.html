@@ -56,6 +56,37 @@
         <div id="linksExportacao"></div>
       </div>`;
 
+    /* Backup rápido do banco antes de mexer em lote; o fechamento mensal faz um automaticamente. */
+    main.insertAdjacentHTML("beforeend", `
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">Backup do banco</h3>
+          <button type="button" class="btn btn-sm btn-primary" id="btnBackup">Fazer backup agora</button></div>
+        <p class="page-subtitle" style="margin-bottom:12px">Gera um arquivo pg_dump na pasta <code>backups/</code> do projeto
+          (fora do Git). Faça antes de importar ou corrigir em lote; cada fechamento mensal já gera um.</p>
+        <div id="listaBackups"></div>
+      </div>`);
+
+    async function listarBackups() {
+      const lista = await tentar(() => api("/sistema/backups"));
+      if (!lista) return;
+      document.getElementById("listaBackups").innerHTML = lista.length
+        ? `<div class="table-wrap"><table><thead><tr><th>Arquivo</th><th>Quando</th><th class="num">Tamanho</th></tr></thead>
+            <tbody>${lista.slice(0, 10).map(b => `<tr><td><code>${escapeHtml(b.nome)}</code></td>
+              <td>${formatDateBR(b.criadoEm)} ${b.criadoEm.slice(11, 16)}</td>
+              <td class="num">${(b.tamanhoBytes / 1024).toFixed(0)} KB</td></tr>`).join("")}</tbody></table></div>`
+        : "<small>Nenhum backup ainda.</small>";
+    }
+
+    document.getElementById("btnBackup").addEventListener("click", async e => {
+      e.target.disabled = true;
+      const r = await tentar(() => api("/sistema/backup", { method: "POST" }));
+      e.target.disabled = false;
+      if (!r) return;
+      if (r.ok) toast(`Backup gerado: ${r.arquivo.nome}`); else toast(r.mensagem, "erro");
+      listarBackups();
+    });
+    listarBackups();
+
     const ARQUIVOS_CSV = ["validacoes", "balancete", "bp", "dre", "bo", "bf", "dfc", "diario", "previsto-realizado", "projecao-afo", "fechamentos"];
 
     function urlExportacao(sufixo, download = false) {

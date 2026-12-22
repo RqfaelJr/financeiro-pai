@@ -5,6 +5,7 @@ import junior.rafael.financeiro.request.ReaberturaRequest;
 import junior.rafael.financeiro.response.FechamentoResponse;
 import junior.rafael.financeiro.response.PreValidacaoFechamentoResponse;
 import junior.rafael.financeiro.response.PeriodosResponse;
+import junior.rafael.financeiro.service.BackupService;
 import junior.rafael.financeiro.service.FechamentoService;
 import junior.rafael.financeiro.service.PeriodoService;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ public class PeriodoController {
 
     private final PeriodoService periodoService;
     private final FechamentoService fechamentoService;
+    private final BackupService backupService;
 
     @GetMapping
     public PeriodosResponse listar() {
@@ -32,12 +34,16 @@ public class PeriodoController {
         return fechamentoService.preValidacao(YearMonth.parse(mes));
     }
 
-    /** Etapa 3: exige a conciliação da etapa 2 e devolve o protocolo de auditoria gravado no histórico. */
+    /**
+     * Etapa 3: exige a conciliação da etapa 2 e devolve o protocolo de auditoria gravado no histórico. O backup roda
+     * depois do commit do fechamento, para já conter o mês fechado.
+     */
     @PostMapping("/{mes}/fechar")
     public FechamentoResponse fechar(@PathVariable String mes, @RequestBody(required = false) FechamentoRequest request) {
         String protocolo = fechamentoService.fechar(YearMonth.parse(mes), request);
         PeriodosResponse periodos = periodoService.listar();
-        return new FechamentoResponse(protocolo, periodos.fechados(), periodos.historico());
+        return new FechamentoResponse(protocolo, periodos.fechados(), periodos.historico(),
+                backupService.backup("fechamento-" + protocolo));
     }
 
     @PostMapping("/{mes}/reabrir")
