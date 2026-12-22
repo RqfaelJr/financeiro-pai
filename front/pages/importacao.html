@@ -56,7 +56,7 @@
         <div id="linksExportacao"></div>
       </div>`;
 
-    const ARQUIVOS_CSV = ["validacoes", "balancete", "bp", "dre", "bo", "bf", "dfc", "diario", "previsto-realizado", "projecao-afo"];
+    const ARQUIVOS_CSV = ["validacoes", "balancete", "bp", "dre", "bo", "bf", "dfc", "diario", "previsto-realizado", "projecao-afo", "fechamentos"];
 
     function urlExportacao(sufixo, download = false) {
       const url = new URL(`${API_BASE_URL}/exportacao/pacote-auditoria${sufixo}`);
@@ -70,7 +70,7 @@
       document.getElementById("linksExportacao").innerHTML = `
         <div class="filters-row">
           <a class="btn btn-primary" href="${urlExportacao("", true)}" target="_blank" rel="noopener">Baixar JSON</a>
-          <a class="btn btn-primary" href="${urlExportacao(".zip")}" target="_blank" rel="noopener">Baixar ZIP (10 CSVs)</a>
+          <a class="btn btn-primary" href="${urlExportacao(".zip")}" target="_blank" rel="noopener">Baixar ZIP (11 CSVs)</a>
         </div>
         <p class="page-subtitle" style="margin-top:12px">CSVs individuais:
           ${ARQUIVOS_CSV.map(a => `<a href="${urlExportacao(`/${a}.csv`)}" target="_blank" rel="noopener">${a}.csv</a>`).join(" · ")}</p>`;

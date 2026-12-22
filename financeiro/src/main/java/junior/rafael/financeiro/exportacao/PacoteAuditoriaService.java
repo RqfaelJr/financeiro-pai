@@ -6,6 +6,7 @@ import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.exportacao.PacoteAuditoria.LinhaDiario;
 import junior.rafael.financeiro.exportacao.PacoteAuditoria.Validacao;
 import junior.rafael.financeiro.exportacao.TabelaCsv.Item;
+import junior.rafael.financeiro.repository.HistoricoPeriodoRepository;
 import junior.rafael.financeiro.repository.PartidaRepository;
 import junior.rafael.financeiro.response.BalanceteResponse;
 import junior.rafael.financeiro.response.BalancoPatrimonialResponse;
@@ -13,6 +14,7 @@ import junior.rafael.financeiro.response.BfResponse;
 import junior.rafael.financeiro.response.BoResponse;
 import junior.rafael.financeiro.response.DfcResponse;
 import junior.rafael.financeiro.response.DreResponse;
+import junior.rafael.financeiro.response.PeriodosResponse;
 import junior.rafael.financeiro.response.PremissaProjecaoResponse;
 import junior.rafael.financeiro.response.PrevistoRealizadoLinha;
 import junior.rafael.financeiro.response.ProjecaoTrienalResponse;
@@ -60,6 +62,7 @@ public class PacoteAuditoriaService {
     private final ProjecaoTrienalService projecaoService;
     private final PrevistoRealizadoService previstoRealizadoService;
     private final PartidaRepository partidaRepository;
+    private final HistoricoPeriodoRepository historicoRepository;
 
     /** Titular nulo = consolidado. */
     public PacoteAuditoria pacote(int exercicio, Titularidade titular) {
@@ -75,10 +78,10 @@ public class PacoteAuditoriaService {
         return new PacoteAuditoria(exercicio, titular, LocalDateTime.now(), inicio, fim, validacoes, balancete, bp,
                 relatorioService.dre(Periodicidade.ANO, exercicio, null, titular), bo, bf, dfc,
                 diario(inicio, fim, titular), previstoRealizadoService.porContaEMes(exercicio, titular),
-                projecaoService.projetar(exercicio, titular));
+                projecaoService.projetar(exercicio, titular), fechamentos(exercicio));
     }
 
-    /** Os 10 CSVs do pacote, na ordem do download. */
+    /** Os 11 CSVs do pacote, na ordem do download. */
     public List<TabelaCsv> tabelas(PacoteAuditoria p) {
         return List.of(
                 TabelaCsv.de("validacoes", p.validacoes(), Validacao.class),
@@ -90,7 +93,8 @@ public class PacoteAuditoriaService {
                 dfc(p.dfc()),
                 TabelaCsv.de("diario", p.diario(), LinhaDiario.class),
                 TabelaCsv.de("previsto-realizado", p.previstoRealizado(), PrevistoRealizadoLinha.class),
-                projecaoAfo(p.projecaoAfo()));
+                projecaoAfo(p.projecaoAfo()),
+                TabelaCsv.de("fechamentos", p.fechamentos(), PeriodosResponse.Evento.class));
     }
 
     /** Um CSV do pacote, montando só o relatório de que ele depende; vazio quando o nome não existe. */
@@ -112,9 +116,16 @@ public class PacoteAuditoriaService {
             case "previsto-realizado" -> TabelaCsv.de(nome, previstoRealizadoService.porContaEMes(exercicio, titular),
                     PrevistoRealizadoLinha.class);
             case "projecao-afo" -> projecaoAfo(projecaoService.projetar(exercicio, titular));
+            case "fechamentos" -> TabelaCsv.de(nome, fechamentos(exercicio), PeriodosResponse.Evento.class);
             default -> null;
         };
         return Optional.ofNullable(tabela);
+    }
+
+    /** Fechamentos e reaberturas do exercício, em ordem; valem para todos os titulares (o mês fecha inteiro). */
+    private List<PeriodosResponse.Evento> fechamentos(int exercicio) {
+        return historicoRepository.findByCompetenciaBetweenOrderByRegistradoEmAscIdAsc(LocalDate.of(exercicio, 1, 1),
+                LocalDate.of(exercicio, 12, 1)).stream().map(PeriodosResponse.Evento::of).toList();
     }
 
     private static List<Validacao> validacoes(BalanceteResponse balancete, BalancoPatrimonialResponse bp, BoResponse bo,

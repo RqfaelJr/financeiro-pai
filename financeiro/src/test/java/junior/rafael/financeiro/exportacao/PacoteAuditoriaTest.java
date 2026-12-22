@@ -109,7 +109,7 @@ class PacoteAuditoriaTest {
         List<TabelaCsv> tabelas = service.tabelas(service.pacote(2027, null));
 
         assertThat(tabelas).extracting(TabelaCsv::nome).containsExactly("validacoes", "balancete", "bp", "dre", "bo", "bf",
-                "dfc", "diario", "previsto-realizado", "projecao-afo");
+                "dfc", "diario", "previsto-realizado", "projecao-afo", "fechamentos");
         String diario = tabela(tabelas, "diario").csv();
         assertThat(diario).startsWith("\uFEFFlancamentoId;data;historico;titularidade;origem;estornoDeId;codigoConta;"
                 + "tituloConta;natureza;valor;contratoId\r\n");
@@ -140,15 +140,15 @@ class PacoteAuditoriaTest {
                 nomes.add(e.getName());
             }
         }
-        assertThat(nomes).hasSize(10).first().isEqualTo("validacoes.csv");
+        assertThat(nomes).hasSize(11).first().isEqualTo("validacoes.csv");
     }
 
     @Test
     void csvsDeExercicioVazioSaemSoComCabecalho() {
         List<TabelaCsv> tabelas = service.tabelas(service.pacote(2031, null));
 
-        assertThat(tabelas).hasSize(10);
-        for (String nome : List.of("diario", "previsto-realizado")) {
+        assertThat(tabelas).hasSize(11);
+        for (String nome : List.of("diario", "previsto-realizado", "fechamentos")) {
             assertThat(tabela(tabelas, nome).csv().split("\r\n")).as(nome).hasSize(1);
         }
     }

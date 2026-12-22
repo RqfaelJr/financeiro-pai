@@ -9,6 +9,7 @@ import junior.rafael.financeiro.response.BfResponse;
 import junior.rafael.financeiro.response.BoResponse;
 import junior.rafael.financeiro.response.DfcResponse;
 import junior.rafael.financeiro.response.DreResponse;
+import junior.rafael.financeiro.response.PeriodosResponse;
 import junior.rafael.financeiro.response.PrevistoRealizadoLinha;
 import junior.rafael.financeiro.response.ProjecaoTrienalResponse;
 
@@ -33,7 +34,9 @@ public record PacoteAuditoria(
         DfcResponse dfc,
         List<LinhaDiario> diario,
         List<PrevistoRealizadoLinha> previstoRealizado,
-        ProjecaoTrienalResponse projecaoAfo
+        ProjecaoTrienalResponse projecaoAfo,
+        /** Fechamentos e reaberturas dos meses do exercício, com o protocolo de auditoria de cada fechamento. */
+        List<PeriodosResponse.Evento> fechamentos
 ) {
 
     public record Validacao(String relatorio, String indicador, boolean ok) {

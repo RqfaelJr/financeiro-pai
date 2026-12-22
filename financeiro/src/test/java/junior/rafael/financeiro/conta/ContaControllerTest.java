@@ -27,7 +27,8 @@ class ContaControllerTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.codigo").value("1.1.1.01"))
-                .andExpect(jsonPath("$.codigoPai").value("1.1.1"));
+                .andExpect(jsonPath("$.codigoPai").value("1.1.1"))
+                .andExpect(jsonPath("$.movimentada").value(false));
 
         mvc.perform(get("/api/v1/contas"))
                 .andExpect(status().isOk())

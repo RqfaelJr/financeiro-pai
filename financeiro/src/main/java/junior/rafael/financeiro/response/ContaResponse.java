@@ -8,6 +8,7 @@ import junior.rafael.financeiro.domain.conta.StatusConta;
 import junior.rafael.financeiro.domain.conta.TipoConta;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 
+/** movimentada: a conta tem lançamentos, então sai do plano por inativação, nunca por exclusão. */
 public record ContaResponse(
         Long id,
         String codigo,
@@ -19,13 +20,14 @@ public record ContaResponse(
         Regime regime,
         Titularidade titularidadeSugerida,
         StatusConta status,
-        boolean gastoVariavel
+        boolean gastoVariavel,
+        boolean movimentada
 ) {
 
-    public static ContaResponse fromEntity(Conta c) {
+    public static ContaResponse fromEntity(Conta c, boolean movimentada) {
         return new ContaResponse(c.getId(), c.getCodigo(), c.getTitulo(),
                 c.getPai() == null ? null : c.getPai().getCodigo(),
                 c.getNatureza(), c.getTipo(), c.getClassificacaoDfc(), c.getRegime(),
-                c.getTitularidadeSugerida(), c.getStatus(), c.isGastoVariavel());
+                c.getTitularidadeSugerida(), c.getStatus(), c.isGastoVariavel(), movimentada);
     }
 }

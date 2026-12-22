@@ -970,6 +970,20 @@ tr.row-total td {
 .grade-orcamento th { font-size: 10.5px; letter-spacing: 0; }
 .grade-orcamento .btn-sm { padding: 3px 6px; font-size: 11px; }
 .rubrica-orcamento { min-width: 150px; max-width: 200px; }
+/* Modal de Fechamento */
+.etapas-fechamento { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.etapa { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--bg-subtle); color: var(--text-secondary); border: 1px solid var(--border-color); }
+.etapa-atual { background: var(--brand-primary); color: #ffffff; border-color: var(--brand-primary); }
+.etapa-feita { color: #15803d; }
+.lista-verificacao { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.lista-verificacao small { color: var(--text-secondary); margin-left: 22px; }
+.verif-icone { display: inline-block; width: 16px; font-weight: 700; }
+.verif-ok .verif-icone { color: #15803d; }
+.verif-erro { color: var(--danger-text); }
+.verif-alerta .verif-icone { color: #b45309; }
+.check-conciliacao { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 13px; cursor: pointer; }
+.check-conciliacao input { margin-top: 3px; }
+.protocolo-fechamento { font-family: ui-monospace, Consolas, monospace; font-size: 20px; font-weight: 700; letter-spacing: 0.05em; text-align: center; padding: 12px; margin: 8px 0 12px; background: var(--bg-subtle); border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); user-select: all; }
 /* Sobre o Sistema */
 .sobre-link { display: inline-block; margin-top: 8px; color: var(--brand-primary); cursor: pointer; font-weight: 600; }
 .sobre-versoes { width: 100%; }

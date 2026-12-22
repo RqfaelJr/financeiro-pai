@@ -15,10 +15,15 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 public interface PartidaRepository extends JpaRepository<Partida, Long> {
 
     boolean existsByConta(Conta conta);
+
+    /** Ids das contas com alguma partida: não podem ser excluídas, só inativadas (Manual, Anexo I, A1.3 item 5). */
+    @Query("select distinct p.conta.id from Partida p")
+    Set<Long> idsDeContasMovimentadas();
 
     /** Σ débitos − Σ créditos da conta e de todas as contas abaixo dela, até a data. */
     @Query("""
