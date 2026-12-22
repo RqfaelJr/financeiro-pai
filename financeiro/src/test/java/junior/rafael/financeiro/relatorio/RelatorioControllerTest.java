@@ -56,6 +56,29 @@ class RelatorioControllerTest {
     }
 
     @Test
+    void previstoRealizadoPorContaEMes() throws Exception {
+        mvc.perform(get("/api/v1/relatorios/previsto-realizado").param("exercicio", "2027").param("titularidade", "RAFAEL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].mes").value(1))
+                .andExpect(jsonPath("$[11].mes").value(12))
+                .andExpect(jsonPath("$[0].codigoConta").exists());
+        mvc.perform(get("/api/v1/relatorios/previsto-realizado").param("exercicio", "1999"))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.codigo").value("EXERCICIO_INVALIDO"));
+    }
+
+    @Test
+    void sobreOSistemaMostraAsVersoesCompativeis() throws Exception {
+        mvc.perform(get("/api/v1/sistema/sobre"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercicioBase").value(2027))
+                .andExpect(jsonPath("$.manualRegras").value("v1.8"))
+                .andExpect(jsonPath("$.pcasp").value("v1.2"))
+                .andExpect(jsonPath("$.orcamento").value("v1.2"))
+                .andExpect(jsonPath("$.planilha").value("v1.7"));
+    }
+
+    @Test
     void titularidadeDesconhecidaRetorna422() throws Exception {
         mvc.perform(get("/api/v1/relatorios/bp").param("data", "2027-01-31").param("titularidade", "FULANO"))
                 .andExpect(status().is(422))

@@ -120,7 +120,7 @@ class PacoteAuditoriaTest {
         assertThat(balancete).startsWith("\uFEFFquadro;codigo;titulo;tipo;nivel;saldoAnterior;debitos;creditos;saldoFinal;valor\r\n");
         assertThat(balancete).contains("Totais;;totalDebitos;").contains("Totais;;equilibrado;;;;;;;true\r\n");
         assertThat(tabela(tabelas, "bp").csv()).contains("totalPassivoCirculante").contains("totalPassivoNaoCirculante");
-        assertThat(tabela(tabelas, "bo").csv()).startsWith("\uFEFFquadro;referencia;titulo;nivel;");
+        assertThat(tabela(tabelas, "bo").csv()).startsWith("\uFEFFquadro;referencia;codigoConta;titulo;nivel;");
     }
 
     @Test

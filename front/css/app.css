@@ -958,6 +958,19 @@ tr.row-total td {
 .nivel-3 { padding-left: 24px !important; color: var(--text-secondary); }
 .nivel-4 { padding-left: 36px !important; }
 .linha-inativa { opacity: 0.5; }
-.partida-row { display: grid; grid-template-columns: 1fr 90px 140px 36px; gap: 8px; margin-bottom: 8px; }
+.partida-row { display: grid; grid-template-columns: 1fr 112px 140px 36px; gap: 8px; margin-bottom: 8px; }
 .totais-partidas { display: flex; gap: 16px; justify-content: flex-end; font-size: 13px; margin-top: 8px; }
 .acoes { display: flex; gap: 6px; flex-wrap: wrap; }
+/* Plano de Contas: Editar, Saldo inicial, Inativar e Excluir numa linha só */
+.acoes-compactas { flex-wrap: nowrap; gap: 4px; }
+.acoes-compactas .btn-sm { padding: 3px 7px; font-size: 11.5px; white-space: nowrap; }
+/* Grade do Orçamento: Jan a Dez + Total cabem na largura sem rolagem horizontal */
+.grade-orcamento { font-size: 12px; }
+.grade-orcamento th, .grade-orcamento td { padding: 6px 5px; }
+.grade-orcamento th { font-size: 10.5px; letter-spacing: 0; }
+.grade-orcamento .btn-sm { padding: 3px 6px; font-size: 11px; }
+.rubrica-orcamento { min-width: 150px; max-width: 200px; }
+/* Sobre o Sistema */
+.sobre-link { display: inline-block; margin-top: 8px; color: var(--brand-primary); cursor: pointer; font-weight: 600; }
+.sobre-versoes { width: 100%; }
+.sobre-versoes td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }

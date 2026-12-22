@@ -59,7 +59,7 @@ function linhaConta(c) {
     <td>${analitica ? c.classificacaoDfc : ""}</td>
     <td>${badgeTitular(c.titularidadeSugerida)}</td>
     <td>${c.status === "ATIVA" ? "Ativa" : "Inativa"}</td>
-    <td class="acoes">
+    <td class="acoes acoes-compactas">
       <button type="button" class="btn btn-sm" onclick="modalConta(${c.id})">Editar</button>
       ${analitica && patrimonial && c.status === "ATIVA" ? `<button type="button" class="btn btn-sm" onclick="modalSaldoInicial(${c.id})">Saldo inicial</button>` : ""}
       ${analitica && c.status === "ATIVA" ? `<button type="button" class="btn btn-sm" onclick="inativarConta(${c.id})">Inativar</button>` : ""}

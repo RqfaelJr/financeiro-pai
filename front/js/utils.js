@@ -37,7 +37,8 @@ function montarLayout(rotaAtiva, contexto) {
             href="${raiz}${r.href}">${r.titulo}</a>`).join("")}
         <div class="sidebar-footer">
           <strong>Exercício Base: 2027</strong><br />
-          Titulares: <em>RAFAEL</em>, <em>MARISA</em>, <em>COMUM</em>
+          Titulares: <em>RAFAEL</em>, <em>MARISA</em>, <em>COMUM</em><br />
+          <a class="sobre-link no-print" id="btnSobre">ℹ️ Sobre o Sistema</a>
         </div>
       </aside>
       <main class="main-content" id="mainContent"></main>
@@ -55,6 +56,7 @@ function montarLayout(rotaAtiva, contexto) {
     <div class="toast-container" id="toastContainer"></div>`);
   document.getElementById("btnMenuToggle").addEventListener("click", () =>
     document.getElementById("sidebar").classList.toggle("open"));
+  document.getElementById("btnSobre").addEventListener("click", abrirSobre);
   document.getElementById("modalClose").addEventListener("click", fecharModal);
   document.getElementById("modalBackdrop").addEventListener("click", e => {
     if (e.target.id === "modalBackdrop") fecharModal();
@@ -68,6 +70,24 @@ function abrirModal({ titulo, corpo, rodape }) {
   document.getElementById("modalFooter").innerHTML = rodape ||
     `<button type="button" class="btn" onclick="fecharModal()">Fechar</button>`;
   document.getElementById("modalBackdrop").classList.add("open");
+}
+
+/** Selo "Sobre o Sistema": versões compatíveis vigentes dos documentos de referência (GET /sistema/sobre). */
+async function abrirSobre() {
+  const s = await tentar(() => api("/sistema/sobre"));
+  if (!s) return;
+  const linha = (rotulo, versao) => `<tr><td>${rotulo}</td><td>${escapeHtml(versao)}</td></tr>`;
+  abrirModal({
+    titulo: "Sobre o Sistema",
+    corpo: `<p><strong>${escapeHtml(s.sistema)}</strong> — exercício base ${s.exercicioBase}</p>
+      <p class="page-subtitle" style="margin-bottom:8px">Versões compatíveis vigentes:</p>
+      <div class="table-wrap"><table class="sobre-versoes"><tbody>
+        ${linha("Manual de Regras (MGS)", s.manualRegras)}
+        ${linha("Plano de Contas PCASP Familiar (PCF)", s.pcasp)}
+        ${linha("Orçamento (POA)", s.orcamento)}
+        ${linha("Planilha Painel de Controle", s.planilha)}
+      </tbody></table></div>`
+  });
 }
 
 function fecharModal() {

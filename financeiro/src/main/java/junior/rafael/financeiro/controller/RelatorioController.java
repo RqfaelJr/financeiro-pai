@@ -7,16 +7,19 @@ import junior.rafael.financeiro.response.BoResponse;
 import junior.rafael.financeiro.response.BalancoPatrimonialResponse;
 import junior.rafael.financeiro.response.DfcResponse;
 import junior.rafael.financeiro.response.DreResponse;
+import junior.rafael.financeiro.response.PrevistoRealizadoLinha;
 import junior.rafael.financeiro.response.RazaoResponse;
 import junior.rafael.financeiro.service.BalancoFinanceiroService;
 import junior.rafael.financeiro.service.BalancoOrcamentarioService;
 import junior.rafael.financeiro.service.DemonstracaoFluxosCaixaService;
+import junior.rafael.financeiro.service.PrevistoRealizadoService;
 import junior.rafael.financeiro.service.RelatorioService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /** titularidade: RAFAEL, MARISA, COMUM ou CONSOLIDADO (padrão). */
 @RestController
@@ -28,6 +31,7 @@ public class RelatorioController {
     private final BalancoOrcamentarioService boService;
     private final BalancoFinanceiroService bfService;
     private final DemonstracaoFluxosCaixaService dfcService;
+    private final PrevistoRealizadoService previstoRealizadoService;
 
     @GetMapping("/balancete")
     public BalanceteResponse balancete(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
@@ -80,6 +84,13 @@ public class RelatorioController {
                            @RequestParam(required = false) Integer periodo,
                            @RequestParam(required = false) String titularidade) {
         return dfcService.dfc(periodicidade, ano, periodo, titularidade(titularidade));
+    }
+
+    /** Previsto × realizado por conta e mês do exercício, com as regras do BO (o mesmo do previsto-realizado.csv). */
+    @GetMapping("/previsto-realizado")
+    public List<PrevistoRealizadoLinha> previstoRealizado(@RequestParam int exercicio,
+                                                          @RequestParam(required = false) String titularidade) {
+        return previstoRealizadoService.porContaEMes(Parametros.exercicio(exercicio), titularidade(titularidade));
     }
 
     private static Titularidade titularidade(String valor) {

@@ -13,10 +13,16 @@ function percentual(v) {
   return v === null || v === undefined ? "—" : `${(Number(v) * 100).toFixed(1).replace(".", ",")}%`;
 }
 
+/** Chaves internas da DFC (outros fluxos e conciliação) que não são referência de leitura: Ref. fica em branco. */
+const REFS_INTERNAS = new Set(["O", "VAR", "SI", "SF", "SFBF", "DIF"]);
+
+/** Linha no padrão da DRE: Ref. (ordem), descrição e Conta (grupo PCASP; vazia em títulos e totais). */
 function linhaHierarquica(l, colunas, destaque) {
   const forte = l.nivel === 1 || destaque;
   return `<tr class="${forte ? "row-total" : ""}">
+    <td class="nivel-${l.nivel}">${REFS_INTERNAS.has(l.referencia) ? "" : escapeHtml(l.referencia)}</td>
     <td class="nivel-${l.nivel}">${forte ? `<strong>${escapeHtml(l.titulo)}</strong>` : escapeHtml(l.titulo)}</td>
+    <td><small>${escapeHtml(l.codigoConta)}</small></td>
     ${colunas.map(c => `<td class="num">${formatMoney(l[c])}</td>`).join("")}</tr>`;
 }
 
@@ -36,14 +42,14 @@ async function renderBo(saida) {
       Parcelas de dívida entram cheias (juros + amortização) na 4.1; VA fora.</p>
     <h4>Quadro I — Receitas orçamentárias</h4>
     <div class="table-wrap"><table>
-      <thead><tr><th>Especificação</th><th class="num">Previsão inicial</th><th class="num">Previsão atualizada</th>
+      <thead><tr><th>Ref.</th><th>Especificação</th><th>Conta</th><th class="num">Previsão inicial</th><th class="num">Previsão atualizada</th>
         <th class="num">Realizada</th><th class="num">Saldo a realizar</th></tr></thead>
       <tbody>${d.receitas.map(l => linhaHierarquica(l, rec)).join("")}</tbody>
       <tfoot>${[d.totalReceitas, d.deficit, d.totalGeralReceitas].map(l => linhaHierarquica(l, rec, true)).join("")}</tfoot>
     </table></div>
     <h4 style="margin-top:16px">Quadro II — Despesas orçamentárias</h4>
     <div class="table-wrap"><table>
-      <thead><tr><th>Especificação</th><th class="num">Dotação inicial</th><th class="num">Dotação atualizada</th>
+      <thead><tr><th>Ref.</th><th>Especificação</th><th>Conta</th><th class="num">Dotação inicial</th><th class="num">Dotação atualizada</th>
         <th class="num">Empenhada</th><th class="num">Liquidada</th><th class="num">Paga</th><th class="num">Saldo da dotação</th></tr></thead>
       <tbody>${d.despesas.map(l => linhaHierarquica(l, desp)).join("")}</tbody>
       <tfoot>${[d.totalDespesas, d.superavit, d.totalGeralDespesas].map(l => linhaHierarquica(l, desp, true)).join("")}</tfoot>
@@ -76,13 +82,13 @@ async function renderBf(saida) {
       cada movimento é classificado pela conta de contrapartida. Parcelas descontadas em folha não passam pelo caixa.</p>
     <h4>Quadro I — Ingressos</h4>
     <div class="table-wrap"><table>
-      <thead><tr><th>Especificação</th><th class="num">Período atual</th><th class="num">Período anterior</th></tr></thead>
+      <thead><tr><th>Ref.</th><th>Especificação</th><th>Conta</th><th class="num">Período atual</th><th class="num">Período anterior</th></tr></thead>
       <tbody>${d.ingressos.map(l => linhaHierarquica(l, cols)).join("")}</tbody>
       <tfoot>${linhaHierarquica(d.totalIngressos, cols, true)}</tfoot>
     </table></div>
     <h4 style="margin-top:16px">Quadro II — Dispêndios</h4>
     <div class="table-wrap"><table>
-      <thead><tr><th>Especificação</th><th class="num">Período atual</th><th class="num">Período anterior</th></tr></thead>
+      <thead><tr><th>Ref.</th><th>Especificação</th><th>Conta</th><th class="num">Período atual</th><th class="num">Período anterior</th></tr></thead>
       <tbody>${d.dispendios.map(l => linhaHierarquica(l, cols)).join("")}</tbody>
       <tfoot>${linhaHierarquica(d.totalDispendios, cols, true)}</tfoot>
     </table></div>
@@ -100,7 +106,7 @@ async function renderBf(saida) {
 function quadroDfc(titulo, linhas, cols) {
   return `<h4 style="margin-top:16px">${titulo}</h4>
     <div class="table-wrap"><table>
-      <thead><tr><th>Especificação</th><th class="num">Período atual</th><th class="num">Período anterior</th></tr></thead>
+      <thead><tr><th>Ref.</th><th>Especificação</th><th>Conta</th><th class="num">Período atual</th><th class="num">Período anterior</th></tr></thead>
       <tbody>${linhas.map(l => linhaHierarquica(l, cols)).join("")}</tbody>
     </table></div>`;
 }

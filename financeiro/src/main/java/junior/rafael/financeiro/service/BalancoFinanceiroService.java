@@ -58,6 +58,23 @@ public class BalancoFinanceiroService {
             "6", "TRANSFERÊNCIAS FINANCEIRAS CONCEDIDAS (VI)",
             "7", "PAGAMENTOS EXTRAORÇAMENTÁRIOS (VII)",
             SALDO_SEGUINTE, "SALDO EM ESPÉCIE PARA O PERÍODO SEGUINTE (VIII)");
+    /** Grupos PCASP Familiar de cada linha analítica (coluna Conta); espelha linha(codigo, entrada). */
+    private static final Map<String, String> CONTAS = titulos(
+            "1.1.1", "4.1 / 1.1.3",
+            "1.1.2", "4.3",
+            "1.1.3", "4.2",
+            "1.2.1", "2.1 / 2.2",
+            "1.2.2", "1.2",
+            "2", "2.3",
+            SALDO_ANTERIOR, "1.1.1",
+            "5.1.1", "3.6.2",
+            "5.1.2", "3.2.1",
+            "5.1.3", "3",
+            "5.2.1", "2.1 / 2.2",
+            "5.2.2", "2.1 / 2.2",
+            "5.2.3", "1.2",
+            "6", "2.3",
+            SALDO_SEGUINTE, "1.1.1");
     /** Linhas que crescem com entrada de caixa; as demais crescem com saída. */
     private static final Set<String> LINHAS_DE_INGRESSO = Set.of("1.1.1", "1.1.2", "1.1.3", "1.2.1", "1.2.2", "2", "3");
 
@@ -73,9 +90,9 @@ public class BalancoFinanceiroService {
         INGRESSOS.forEach((ref, titulo) -> ingressos.add(linha(ref, titulo, a, b)));
         List<LinhaBf> dispendios = new ArrayList<>();
         DISPENDIOS.forEach((ref, titulo) -> dispendios.add(linha(ref, titulo, a, b)));
-        LinhaBf totalIngressos = new LinhaBf("I+II+III+IV", "TOTAL DOS INGRESSOS (I + II + III + IV)", 1,
+        LinhaBf totalIngressos = new LinhaBf("I+II+III+IV", "", "TOTAL DOS INGRESSOS (I + II + III + IV)", 1,
                 total(a, "1", "2", "3", SALDO_ANTERIOR), total(b, "1", "2", "3", SALDO_ANTERIOR));
-        LinhaBf totalDispendios = new LinhaBf("V+VI+VII+VIII", "TOTAL DOS DISPÊNDIOS (V + VI + VII + VIII)", 1,
+        LinhaBf totalDispendios = new LinhaBf("V+VI+VII+VIII", "", "TOTAL DOS DISPÊNDIOS (V + VI + VII + VIII)", 1,
                 total(a, "5", "6", "7", SALDO_SEGUINTE), total(b, "5", "6", "7", SALDO_SEGUINTE));
         boolean equilibrado = totalIngressos.atual().compareTo(totalDispendios.atual()) == 0
                 && totalIngressos.anterior().compareTo(totalDispendios.anterior()) == 0;
@@ -130,7 +147,7 @@ public class BalancoFinanceiroService {
     }
 
     private static LinhaBf linha(String ref, String titulo, Map<String, BigDecimal> a, Map<String, BigDecimal> b) {
-        return new LinhaBf(ref, titulo, ref.split("\\.").length, total(a, ref), total(b, ref));
+        return new LinhaBf(ref, CONTAS.getOrDefault(ref, ""), titulo, ref.split("\\.").length, total(a, ref), total(b, ref));
     }
 
     /** Soma das linhas sob as referências dadas ("5" → 5.1.1, 5.1.2…). */

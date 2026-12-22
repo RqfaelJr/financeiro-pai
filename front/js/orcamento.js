@@ -78,7 +78,7 @@ function renderGrade() {
   document.getElementById("grade").innerHTML = `
     <div class="card">
       <div class="card-header"><h3 class="card-title">Grade ${exercicio}${titular === "CONSOLIDADO" ? " — consolidado" : " — " + titular}</h3></div>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="grade-orcamento">
         <thead>${cabecalho}</thead>
         <tbody>${corpo}${linhaTotal("Resultado (receitas − saídas)", grade.resultado, true)}</tbody>
       </table></div>
@@ -91,7 +91,7 @@ function linhaItem(i) {
     : `<a class="btn btn-sm" href="cadastros.html" title="Parcela vem do contrato">Contrato</a>`;
   return `<tr>
     <td>${escapeHtml(i.codigoConta)}</td>
-    <td style="min-width:220px" title="${escapeHtml(i.descricao || "")}">${escapeHtml(i.rubrica)}</td>
+    <td class="rubrica-orcamento" title="${escapeHtml(i.descricao || "")}">${escapeHtml(i.rubrica)}</td>
     <td>${badgeTitular(i.titularidade)}</td>
     ${i.valores.map(v => `<td class="num">${valorCurto(v)}</td>`).join("")}
     <td class="num"><strong>${valorCurto(i.total)}</strong></td>
