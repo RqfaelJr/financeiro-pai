@@ -53,7 +53,7 @@ class PeriodoControllerTest {
         mvc.perform(get("/api/v1/periodos/2027-01/pre-validacao"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.podeFechar").value(true))
-                .andExpect(jsonPath("$.bloqueios.length()").value(7))
+                .andExpect(jsonPath("$.bloqueios.length()").value(8))
                 .andExpect(jsonPath("$.resumo.saldoBanco").value(-300.00));
         mvc.perform(post("/api/v1/periodos/2027-01/fechar"))
                 .andExpect(status().isUnprocessableEntity())
@@ -63,7 +63,8 @@ class PeriodoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.protocolo").value(org.hamcrest.Matchers.matchesPattern("SCF-2027-01-[A-Z2-9]{6}")))
                 .andExpect(jsonPath("$.fechados[0]").value("2027-01"))
-                .andExpect(jsonPath("$.historico[0].protocolo").exists());
+                .andExpect(jsonPath("$.historico[0].protocolo").exists())
+                .andExpect(jsonPath("$.backup.ok").exists());
         mvc.perform(delete("/api/v1/lancamentos/{id}", l.getId()))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.codigo").value("PERIODO_FECHADO"));

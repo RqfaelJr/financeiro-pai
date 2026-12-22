@@ -66,10 +66,22 @@ apagaria o volume do projeto principal). Pare o projeto principal antes (`docker
 as mesmas, e use um arquivo de override que só troca os `container_name` (ex.: `ensaio-db`, `ensaio-backend`,
 `ensaio-frontend`):
 
-    docker compose -p ensaio -f docker-compose.yml -f override.yml up -d --build
+    SCF_ENSAIO=true docker compose -p ensaio -f docker-compose.yml -f override.yml up -d --build
     PULAR_RESET=1 PLANILHA=painel.xlsx carga/ensaio-geral.sh
     docker compose -p ensaio -f docker-compose.yml -f override.yml down -v   # apaga só o volume do ensaio
     docker compose start
+
+O fechamento só libera a partir do último dia do mês. O modo ensaio (`SCF_ENSAIO=true`) desliga essa trava para fechar
+janeiro antes de 31/01/2027; o "Sobre o Sistema" e a pré-validação do fechamento avisam quando ele está ligado. O
+banco de uso sobe sempre sem a variável.
+
+## Backup
+
+Cada fechamento mensal gera um backup (`pg_dump` em formato custom) em `backups/` na raiz do projeto, e a tela
+Importação / Exportação tem o botão de backup rápido para antes de mexer em lote. A pasta fica fora do Git (dados reais).
+Para restaurar um backup no banco do Docker (apaga o que está lá):
+
+    docker exec -i financeiro_pai pg_restore -U postgres -d sistema_financeiro --clean --if-exists < backups/<arquivo>.dump
 
 Ensaio de 21/12/2026: duas rodadas do zero com saída idêntica. Repetido depois de tirar a fatura Magalu: BP de
 abertura com Passivo R$ 332.727,57 e PL R$ 61.473,36, sem aviso de parcelas no orçamento da aba 6 e todos os selos ok.

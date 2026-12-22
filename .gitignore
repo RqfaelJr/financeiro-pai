@@ -3,3 +3,6 @@
 
 # Pacote de carga com dados reais: carregado direto no sistema, nunca versionado
 carga/*-real.json
+
+# Backups do banco (pg_dump): dados reais da família, nunca versionados
+backups/

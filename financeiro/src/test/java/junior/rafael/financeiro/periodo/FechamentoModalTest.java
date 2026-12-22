@@ -1,6 +1,7 @@
 package junior.rafael.financeiro.periodo;
 
 import junior.rafael.financeiro.IntegrationTest;
+import junior.rafael.financeiro.RelogioDeTeste;
 import junior.rafael.financeiro.domain.conta.ClassificacaoDfc;
 import junior.rafael.financeiro.domain.conta.Conta;
 import junior.rafael.financeiro.domain.lancamento.Natureza;
@@ -12,6 +13,7 @@ import junior.rafael.financeiro.request.FechamentoRequest;
 import junior.rafael.financeiro.request.ItemOrcamentoRequest;
 import junior.rafael.financeiro.request.LancamentoRequest;
 import junior.rafael.financeiro.request.PartidaRequest;
+import junior.rafael.financeiro.response.PeriodosResponse;
 import junior.rafael.financeiro.response.PreValidacaoFechamentoResponse;
 import junior.rafael.financeiro.response.PreValidacaoFechamentoResponse.Verificacao;
 import junior.rafael.financeiro.service.ContaService;
@@ -19,6 +21,7 @@ import junior.rafael.financeiro.service.FechamentoService;
 import junior.rafael.financeiro.service.LancamentoService;
 import junior.rafael.financeiro.service.OrcamentoService;
 import junior.rafael.financeiro.service.PeriodoService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +55,8 @@ class FechamentoModalTest {
     OrcamentoService orcamentoService;
     @Autowired
     PacoteAuditoriaService pacoteService;
+    @Autowired
+    RelogioDeTeste relogio;
 
     Conta banco;
     Conta folha;
@@ -66,6 +71,26 @@ class FechamentoModalTest {
         mercado = conta("3.2.2.03", "Gastos Variáveis — Alimentação", true);
     }
 
+    @AfterEach
+    void relogioPadrao() {
+        relogio.voltarAoPadrao();
+    }
+
+    @Test
+    void mesEmAndamentoSoFechaAPartirDoUltimoDia() {
+        relogio.hoje(LocalDate.of(2027, 1, 30));
+
+        PreValidacaoFechamentoResponse v = fechamentoService.preValidacao(JAN);
+        assertThat(v.podeFechar()).isFalse();
+        assertThat(verificacao(v.bloqueios(), "DATA").detalhe()).contains("31/01/2027");
+        assertRegra(() -> fechamentoService.fechar(JAN, CONCILIADO), "MES_EM_ANDAMENTO");
+        assertRegra(() -> periodoService.fechar(JAN), "MES_EM_ANDAMENTO");
+
+        relogio.hoje(LocalDate.of(2027, 1, 31));
+        assertThat(fechamentoService.preValidacao(JAN).podeFechar()).isTrue();
+        assertThat(fechamentoService.fechar(JAN, CONCILIADO)).startsWith("SCF-2027-01-");
+    }
+
     @Test
     void mesEmOrdemComFolhaRepassadaPodeFecharSemAlertas() {
         lancar(LocalDate.of(2027, 1, 5), folha, salario, "5000.00");
@@ -76,7 +101,7 @@ class FechamentoModalTest {
 
         assertThat(v.podeFechar()).isTrue();
         assertThat(v.bloqueios()).extracting(Verificacao::codigo)
-                .containsExactly("ORDEM", "TRANSITORIA", "BALANCETE", "BP", "BO", "BF", "DFC");
+                .containsExactly("ORDEM", "DATA", "TRANSITORIA", "BALANCETE", "BP", "BO", "BF", "DFC");
         assertThat(v.alertas()).allMatch(Verificacao::ok);
         assertThat(v.resumo().saldoBanco()).isEqualByComparingTo("4700.00");
         assertThat(v.resumo().saldoTransitoria()).isEqualByComparingTo("0");
@@ -127,9 +152,16 @@ class FechamentoModalTest {
         assertThat(pacoteService.pacote(2027, null).fechamentos())
                 .singleElement().satisfies(e -> assertThat(e.protocolo()).isEqualTo(protocolo));
 
-        periodoService.reabrir(JAN, "Conferir extrato");
+        periodoService.reabrir(JAN, "Conferir o extrato de janeiro");
         String outro = fechamentoService.fechar(JAN, CONCILIADO);
         assertThat(outro).isNotEqualTo(protocolo);
+        // Nada se apaga: fechamento antigo, reabertura apontando o protocolo dele e o fechamento novo
+        List<PeriodosResponse.Evento> historico = periodoService.listar().historico();
+        assertThat(historico).extracting(PeriodosResponse.Evento::acao)
+                .containsExactly("FECHAMENTO", "REABERTURA", "FECHAMENTO");
+        assertThat(historico.get(0).protocolo()).isEqualTo(outro);
+        assertThat(historico.get(1).protocoloAnterior()).isEqualTo(protocolo);
+        assertThat(historico.get(2).protocolo()).isEqualTo(protocolo);
         assertThat(pacoteService.tabela("fechamentos", 2027, null).orElseThrow().csv())
                 .contains(protocolo).contains(outro).contains("REABERTURA");
     }

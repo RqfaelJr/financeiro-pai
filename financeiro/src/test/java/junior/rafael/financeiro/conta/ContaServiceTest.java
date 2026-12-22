@@ -84,7 +84,7 @@ class ContaServiceTest {
     }
 
     @Test
-    void contaComPartidasNaoPodeSerExcluidaMasPodeSerInativada() {
+    void contaComPartidasNaoPodeSerExcluidaMasPodeSerInativadaComSaldoZerado() {
         Conta banco = contaService.criar(analitica("1.1.1.01", "Banco do Brasil"));
         Conta salario = contaService.criar(analitica("4.1.1.01", "Salários ou Rendas"));
         lancar(banco, salario, "100.00");
@@ -92,11 +92,19 @@ class ContaServiceTest {
         assertThatThrownBy(() -> contaService.excluir(banco.getId()))
                 .isInstanceOf(RegraContabilException.class)
                 .extracting("codigo").isEqualTo("CONTA_COM_LANCAMENTOS");
+        // Patrimonial com saldo não inativa; resultado (classe 4) inativa com qualquer saldo
+        assertThatThrownBy(() -> contaService.inativar(banco.getId()))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("CONTA_COM_SALDO");
 
+        lancar(salario, banco, "100.00");
         contaService.inativar(banco.getId());
 
         assertThat(contaRepository.findById(banco.getId()).orElseThrow().getStatus()).isEqualTo(StatusConta.INATIVA);
         assertThat(contaService.listarLancaveis()).extracting(Conta::getCodigo).containsExactly("4.1.1.01");
+
+        contaService.reativar(banco.getId());
+        assertThat(contaRepository.findById(banco.getId()).orElseThrow().getStatus()).isEqualTo(StatusConta.ATIVA);
     }
 
     @Test

@@ -50,6 +50,12 @@ public class ContaController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/{id}/reativar")
+    public ResponseEntity<Void> reativar(@PathVariable Long id) {
+        contaService.reativar(id);
+        return ResponseEntity.noContent().build();
+    }
+
     /** Saldo em 01/01/2027: regrava o lançamento de abertura do titular. */
     @PutMapping("/{id}/saldo-inicial")
     public ResponseEntity<Void> definirSaldoInicial(@PathVariable Long id, @RequestBody SaldoInicialRequest request) {

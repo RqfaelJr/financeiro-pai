@@ -42,7 +42,8 @@ async function renderFechamento(saida) {
         <tbody>${p.historico.map(h => `<tr><td>${formatDateBR(h.registradoEm)} ${h.registradoEm.slice(11, 16)}</td>
           <td>${rotuloMes(h.competencia)}</td>
           <td><span class="badge ${h.acao === "FECHAMENTO" ? "badge-success" : "badge-warning"}">${h.acao === "FECHAMENTO" ? "Fechamento" : "Reabertura"}</span></td>
-          <td>${h.protocolo ? `<code>${escapeHtml(h.protocolo)}</code>` : ""}</td>
+          <td>${h.protocolo ? `<code>${escapeHtml(h.protocolo)}</code>`
+            : h.protocoloAnterior ? `<small>reabriu</small> <code>${escapeHtml(h.protocoloAnterior)}</code>` : ""}</td>
           <td>${escapeHtml(h.justificativa || "")}</td></tr>`).join("")
           || `<tr><td colspan="5"><small>Nenhum mês fechado ainda.</small></td></tr>`}</tbody>
       </table></div>
@@ -131,7 +132,11 @@ async function confirmarFechamento(mes) {
       <p>Mês fechado. Protocolo de auditoria:</p>
       <p class="protocolo-fechamento">${escapeHtml(r.protocolo)}</p>
       <p class="page-subtitle">O protocolo fica no histórico abaixo e sai no Pacote de Auditoria (fechamentos.csv).
-        Para corrigir, use estorno num mês aberto ou reabra o mês com justificativa.</p>`
+        Para corrigir, use estorno num mês aberto ou reabra o mês com justificativa.</p>
+      ${r.backup.ok
+        ? `<p class="verif-ok"><span class="verif-icone">✓</span> Backup gerado: <code>${escapeHtml(r.backup.arquivo.nome)}</code></p>`
+        : `<p class="verif-alerta"><span class="verif-icone">⚠</span> Backup automático falhou: ${escapeHtml(r.backup.mensagem)}.
+            Faça um backup manual em Importação / Exportação.</p>`}`
   });
   renderFechamento(document.getElementById("saida"));
 }
@@ -139,11 +144,20 @@ async function confirmarFechamento(mes) {
 function modalReabrir(mes) {
   abrirModal({
     titulo: `Reabrir ${rotuloMes(mes)}`,
-    corpo: `<p class="page-subtitle" style="margin-bottom:12px">A reabertura fica registrada no histórico. Depois de corrigir, feche o mês de novo.</p>
-      <div class="form-group"><label>Justificativa</label><input class="form-control" id="mJustificativa" /></div>`,
+    corpo: `<p class="page-subtitle" style="margin-bottom:12px">A reabertura fica registrada no histórico junto com o
+        protocolo do fechamento desfeito. Depois de corrigir, feche o mês de novo: sai um protocolo novo.</p>
+      <div class="form-group"><label>Justificativa (mínimo de 15 caracteres)</label>
+        <input class="form-control" id="mJustificativa" oninput="contarJustificativa()" />
+        <small id="contadorJustificativa">0/15</small></div>`,
     rodape: `<button type="button" class="btn" onclick="fecharModal()">Cancelar</button>
-             <button type="button" class="btn btn-primary" onclick="reabrirMes('${mes}')">Reabrir</button>`
+             <button type="button" class="btn btn-primary" id="btnReabrir" disabled onclick="reabrirMes('${mes}')">Reabrir</button>`
   });
+}
+
+function contarJustificativa() {
+  const n = document.getElementById("mJustificativa").value.trim().length;
+  document.getElementById("contadorJustificativa").textContent = `${n}/15`;
+  document.getElementById("btnReabrir").disabled = n < 15;
 }
 
 async function reabrirMes(mes) {

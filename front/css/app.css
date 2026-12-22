@@ -984,6 +984,14 @@ tr.row-total td {
 .check-conciliacao { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 13px; cursor: pointer; }
 .check-conciliacao input { margin-top: 3px; }
 .protocolo-fechamento { font-family: ui-monospace, Consolas, monospace; font-size: 20px; font-weight: 700; letter-spacing: 0.05em; text-align: center; padding: 12px; margin: 8px 0 12px; background: var(--bg-subtle); border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); user-select: all; }
+/* Confirmação de exclusão / inativação */
+.btn-danger { background: var(--danger-text); border-color: var(--danger-text); color: #ffffff; }
+.btn-danger:hover { filter: brightness(0.92); }
+.resumo-confirmacao th { width: 120px; text-transform: none; letter-spacing: 0; font-size: 12.5px; vertical-align: top; }
+.versoes-rodape { display: block; margin-top: 6px; font-size: 11px; }
+.changelog { max-height: 260px; overflow-y: auto; font-size: 12.5px; }
+.changelog-item { margin-bottom: 10px; }
+.changelog-item ul { margin: 4px 0 0 18px; padding: 0; }
 /* Sobre o Sistema */
 .sobre-link { display: inline-block; margin-top: 8px; color: var(--brand-primary); cursor: pointer; font-weight: 600; }
 .sobre-versoes { width: 100%; }

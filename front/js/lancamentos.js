@@ -238,9 +238,24 @@ async function salvar(id) {
   if (ok) { fecharModal(); toast("Lançamento salvo."); carregar(); }
 }
 
-async function excluir(id) {
-  const ok = await tentar(async () => { await api(`/lancamentos/${id}`, { method: "DELETE" }); return true; });
-  if (ok) { toast("Lançamento excluído."); carregar(); }
+/** Exclusão só depois de confirmar o resumo; mês fechado é barrado no backend (corrigir por estorno). */
+function excluir(id) {
+  const l = lancamentos.find(x => x.id === id);
+  const partidas = l.partidas.map(p => `${p.natureza === "D" ? "D" : "C"} ${escapeHtml(p.codigoConta)} ${escapeHtml(p.tituloConta)}
+    — ${formatMoney(p.valor)}`).join("<br>");
+  confirmarAcao({
+    titulo: "Excluir lançamento",
+    resumo: [["Data", formatDateBR(l.data)], ["Histórico", escapeHtml(l.historico)], ["Titular", badgeTitular(l.titularidade)],
+      ["Valor", formatMoney(l.valor)], ["Contas", partidas]],
+    aviso: "A exclusão apaga o lançamento de vez. Para corrigir mantendo o rastro, use Estornar.",
+    rotulo: "Confirmar exclusão",
+    perigo: true,
+    acao: async () => {
+      await api(`/lancamentos/${id}`, { method: "DELETE" });
+      toast("Lançamento excluído.");
+      carregar();
+    }
+  });
 }
 
 tentar(carregar);

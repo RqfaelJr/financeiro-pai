@@ -2,6 +2,7 @@
 # Ensaio geral: zera o banco, importa a carga e simula janeiro/2027 (valores fictícios).
 # Uso: carga/ensaio-geral.sh [pacote.json]   — PLANILHA=painel.xlsx importa também o orçamento da aba 6.
 # ATENÇÃO: apaga o volume do Postgres (docker compose down -v). Não rodar depois da carga real.
+# Sobe o backend em modo ensaio (SCF_ENSAIO=true) para fechar janeiro antes de 31/01/2027.
 set -u
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 PACOTE=${1:-$RAIZ/carga/pacote-carga-inicial-2027.json}
@@ -14,7 +15,7 @@ if [ "${PULAR_RESET:-0}" != 1 ]; then
     exit 1
   fi
   echo "== Reset do banco =="
-  (cd "$RAIZ" && docker compose down -v >/dev/null 2>&1 && docker compose up -d >/dev/null 2>&1)
+  (cd "$RAIZ" && docker compose down -v >/dev/null 2>&1 && SCF_ENSAIO=true docker compose up -d >/dev/null 2>&1)
   for i in $(seq 1 60); do curl -sf -o /dev/null $API/contas && break; sleep 2; done
 fi
 
@@ -89,7 +90,9 @@ for t in CONSOLIDADO RAFAEL MARISA COMUM; do
 done
 
 echo "== Fechamento de janeiro =="
-show req POST /periodos/2027-01/fechar
+show req GET /periodos/2027-01/pre-validacao
+show req POST /periodos/2027-01/fechar '{"saldoBancoConferido":true,"parcelasConferidas":true}'
 lanc 2027-01-20 "Lançamento em mês fechado (deve dar 422)" COMUM "$(p 3.1.2.01 D 1.00),$(p 1.1.1.01 C 1.00)"
 show req POST /periodos/2027-01/reabrir '{"justificativa":"Ensaio geral: reabertura"}'
+echo "Ao terminar: docker compose up -d (sem SCF_ENSAIO) volta a trava de data do fechamento."
 rm -f "$TMP"

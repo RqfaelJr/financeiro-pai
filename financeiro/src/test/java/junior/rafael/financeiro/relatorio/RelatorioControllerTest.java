@@ -72,10 +72,12 @@ class RelatorioControllerTest {
         mvc.perform(get("/api/v1/sistema/sobre"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exercicioBase").value(2027))
-                .andExpect(jsonPath("$.manualRegras").value("v1.8"))
+                .andExpect(jsonPath("$.manualRegras").value("v1.9"))
                 .andExpect(jsonPath("$.pcasp").value("v1.2"))
                 .andExpect(jsonPath("$.orcamento").value("v1.2"))
-                .andExpect(jsonPath("$.planilha").value("v1.7"));
+                .andExpect(jsonPath("$.planilha").value("v1.7"))
+                .andExpect(jsonPath("$.modoEnsaio").value(false))
+                .andExpect(jsonPath("$.changelog[0].itens").isNotEmpty());
     }
 
     @Test
