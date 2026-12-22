@@ -248,7 +248,11 @@ class DfcTest {
         mvc.perform(get("/api/v1/relatorios/dfc").param("periodicidade", "ANO").param("ano", "2027"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.conciliado").value(true))
-                .andExpect(jsonPath("$.operacionais[0].referencia").value("1"));
+                .andExpect(jsonPath("$.operacionais[0].referencia").value("1"))
+                .andExpect(jsonPath("$.operacionais[0].codigoConta").value(""))
+                .andExpect(jsonPath("$.operacionais[3].codigoConta").value("4.2"))
+                .andExpect(jsonPath("$.financiamento[3].codigoConta").value("2.1 / 2.2"))
+                .andExpect(jsonPath("$.conciliacao[0].codigoConta").value(""));
         mvc.perform(get("/api/v1/relatorios/dfc").param("periodicidade", "MES").param("ano", "2027"))
                 .andExpect(status().isUnprocessableEntity());
     }

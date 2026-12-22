@@ -25,7 +25,8 @@ public record DfcResponse(
         Indicadores indicadores
 ) {
 
-    public record LinhaDfc(String referencia, String titulo, int nivel, BigDecimal atual, BigDecimal anterior) {
+    /** codigoConta: grupo(s) PCASP Familiar somados na linha; vazio em títulos de seção, totais e conciliação. */
+    public record LinhaDfc(String referencia, String codigoConta, String titulo, int nivel, BigDecimal atual, BigDecimal anterior) {
     }
 
     /** Do período atual; razões com 4 casas, nulas quando o denominador é zero. */

@@ -24,7 +24,8 @@ public record BfResponse(
         Indicadores indicadores
 ) {
 
-    public record LinhaBf(String referencia, String titulo, int nivel, BigDecimal atual, BigDecimal anterior) {
+    /** codigoConta: grupo(s) PCASP Familiar somados na linha; vazio em títulos de seção e totais. */
+    public record LinhaBf(String referencia, String codigoConta, String titulo, int nivel, BigDecimal atual, BigDecimal anterior) {
     }
 
     /** Do período atual; razões com 4 casas, nulas quando o denominador é zero. */

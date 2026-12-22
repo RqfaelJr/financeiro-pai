@@ -57,6 +57,19 @@ public class BalancoOrcamentarioService {
             "4.1", "Amortização da Dívida — Parcelas Contratuais",
             "4.2", "Amortização da Dívida — Extraordinária (Método Avalanche)",
             "4.3", "Investimentos / Formação de Reserva (Previdência)");
+    /** Grupos PCASP Familiar de cada linha analítica (coluna Conta); espelha linhaDaConta e o realizado. */
+    private static final Map<String, String> CONTAS = titulos(
+            "1.1", "4.1",
+            "1.2", "4.3",
+            "1.3", "4.2",
+            "2.1", "2.1 / 2.2",
+            "2.2", "1.2",
+            "3.1", "3.6.2",
+            "3.2", "3.2.1",
+            "3.3", "3",
+            "4.1", "2.1 / 2.2",
+            "4.2", "2.1 / 2.2",
+            "4.3", "1.2");
     private static final int INICIAL = 0;
     private static final int ATUALIZADA = 1;
     private static final int REALIZADA = 2;
@@ -208,22 +221,22 @@ public class BalancoOrcamentarioService {
     }
 
     private static LinhaReceita receita(String ref, String titulo, BigDecimal[] v) {
-        return new LinhaReceita(ref, titulo, nivel(ref), v[INICIAL], v[ATUALIZADA], v[REALIZADA],
+        return new LinhaReceita(ref, CONTAS.getOrDefault(ref, ""), titulo, nivel(ref), v[INICIAL], v[ATUALIZADA], v[REALIZADA],
                 v[ATUALIZADA].subtract(v[REALIZADA]));
     }
 
     private static LinhaDespesa despesa(String ref, String titulo, BigDecimal[] v) {
-        return new LinhaDespesa(ref, titulo, nivel(ref), v[INICIAL], v[ATUALIZADA], v[REALIZADA], v[REALIZADA],
+        return new LinhaDespesa(ref, CONTAS.getOrDefault(ref, ""), titulo, nivel(ref), v[INICIAL], v[ATUALIZADA], v[REALIZADA], v[REALIZADA],
                 v[REALIZADA], v[ATUALIZADA].subtract(v[REALIZADA]));
     }
 
     private static LinhaReceita semSaldo(LinhaReceita l) {
-        return new LinhaReceita(l.referencia(), l.titulo(), l.nivel(), l.previsaoInicial(), l.previsaoAtualizada(),
+        return new LinhaReceita(l.referencia(), l.codigoConta(), l.titulo(), l.nivel(), l.previsaoInicial(), l.previsaoAtualizada(),
                 l.realizada(), BigDecimal.ZERO);
     }
 
     private static LinhaDespesa semSaldo(LinhaDespesa l) {
-        return new LinhaDespesa(l.referencia(), l.titulo(), l.nivel(), l.dotacaoInicial(), l.dotacaoAtualizada(),
+        return new LinhaDespesa(l.referencia(), l.codigoConta(), l.titulo(), l.nivel(), l.dotacaoInicial(), l.dotacaoAtualizada(),
                 l.empenhada(), l.liquidada(), l.paga(), BigDecimal.ZERO);
     }
 

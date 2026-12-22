@@ -1,10 +1,15 @@
-/* Balanço Patrimonial, Balancete, Razão, DRE, BO, BF e DFC com filtro de titularidade e período; fechamento mensal. */
+/* Balanço Patrimonial, Balancete, Razão, DRE, BO, BF, DFC e Previsto × Realizado com filtro de titularidade e período;
+   fechamento mensal. */
 
 const main = montarLayout("relatorios", "Relatórios");
 let relatorio = "bp";
 let contas = [];
 
 const hoje = hojeISO();
+// Antes da virada (hoje em 2026) o período padrão é o exercício base inteiro; depois, do início do ano até hoje
+const anoPadrao = Math.max(2027, Number(hoje.slice(0, 4)));
+const inicioPadrao = `${anoPadrao}-01-01`;
+const fimPadrao = hoje < inicioPadrao ? `${anoPadrao}-12-31` : hoje;
 main.innerHTML = `
   <div class="page-header">
     <div><h1 class="page-title">Relatórios</h1>
@@ -19,16 +24,17 @@ main.innerHTML = `
     <button type="button" class="tab-btn" data-rel="bo">BO</button>
     <button type="button" class="tab-btn" data-rel="bf">BF</button>
     <button type="button" class="tab-btn" data-rel="dfc">DFC</button>
+    <button type="button" class="tab-btn" data-rel="pr">Previsto × Realizado</button>
     <button type="button" class="tab-btn" data-rel="fechamento">Fechamento mensal</button>
   </div>
   <div class="card no-print" id="cardFiltros">
     <div class="filters-row">
       <div class="form-group"><label>Titularidade</label><select class="form-control" id="fTitular">${opcoesTitular("CONSOLIDADO", true)}</select></div>
-      <div class="form-group" id="grupoInicio"><label>De</label><input type="date" class="form-control" id="fInicio" value="2027-01-01" /></div>
-      <div class="form-group" id="grupoFim"><label id="rotuloFim">Até</label><input type="date" class="form-control" id="fFim" value="${hoje}" /></div>
-      <div class="form-group grupo-dre"><label>Periodicidade</label><select class="form-control" id="fPeriodicidade" onchange="ajustarPeriodoDre()">
+      <div class="form-group" id="grupoInicio"><label>De</label><input type="date" class="form-control" id="fInicio" value="${inicioPadrao}" /></div>
+      <div class="form-group" id="grupoFim"><label id="rotuloFim">Até</label><input type="date" class="form-control" id="fFim" value="${fimPadrao}" /></div>
+      <div class="form-group grupo-dre" id="grupoPeriodicidade"><label>Periodicidade</label><select class="form-control" id="fPeriodicidade" onchange="ajustarPeriodoDre()">
         <option value="MES">Mês</option><option value="TRIMESTRE">Trimestre</option><option value="ANO">Ano</option></select></div>
-      <div class="form-group grupo-dre"><label>Ano</label><input type="number" class="form-control" id="fAno" value="${Math.max(2027, Number(hoje.slice(0, 4)))}" min="2027" /></div>
+      <div class="form-group grupo-dre"><label>Ano</label><input type="number" class="form-control" id="fAno" value="${anoPadrao}" min="2027" /></div>
       <div class="form-group grupo-dre" id="grupoPeriodo"><label>Período</label><select class="form-control" id="fPeriodo"></select></div>
       <div class="form-group" id="grupoConta"><label>Conta</label><select class="form-control" id="fConta"></select></div>
       <div class="form-group"><label>&nbsp;</label><button type="button" class="btn btn-primary" onclick="emitir()">Emitir</button></div>
@@ -45,12 +51,18 @@ main.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () =>
 
 function ajustarFiltros() {
   document.getElementById("cardFiltros").style.display = relatorio === "fechamento" ? "none" : "";
-  // DRE, BO, BF e DFC usam periodicidade (mês, trimestre, ano) em vez de datas
-  const dre = ["dre", "bo", "bf", "dfc"].includes(relatorio);
+  // DRE, BO, BF e DFC usam periodicidade (mês, trimestre, ano) em vez de datas; o Previsto × Realizado, só o mês
+  const pr = relatorio === "pr";
+  if (pr && document.getElementById("fPeriodicidade").value !== "MES") {
+    document.getElementById("fPeriodicidade").value = "MES";
+    ajustarPeriodoDre();
+  }
+  const dre = ["dre", "bo", "bf", "dfc", "pr"].includes(relatorio);
   document.getElementById("grupoInicio").style.display = relatorio === "bp" || dre ? "none" : "";
   document.getElementById("grupoFim").style.display = dre ? "none" : "";
   document.querySelectorAll(".grupo-dre").forEach(g => { g.style.display = dre ? "" : "none"; });
   if (dre) document.getElementById("grupoPeriodo").style.display = document.getElementById("fPeriodicidade").value === "ANO" ? "none" : "";
+  if (pr) document.getElementById("grupoPeriodicidade").style.display = "none";
   document.getElementById("grupoConta").style.display = relatorio === "razao" ? "" : "none";
   document.getElementById("rotuloFim").textContent = relatorio === "bp" ? "Posição em" : "Até";
 }
@@ -80,6 +92,8 @@ async function emitir() {
     await renderBf(saida);
   } else if (relatorio === "dfc") {
     await renderDfc(saida);
+  } else if (relatorio === "pr") {
+    await renderPrevistoRealizado(saida);
   } else if (relatorio === "bp") {
     const bp = await tentar(() => api("/relatorios/bp", { params: { data: f.fim, titularidade: f.titularidade } }));
     if (bp) saida.innerHTML = renderBp(bp, f);
@@ -93,9 +107,28 @@ async function emitir() {
   }
 }
 
-function linhasBalanco(linhas) {
-  return linhas.map(l => `<tr><td class="nivel-${l.nivel}">${escapeHtml(l.codigo)}</td>
-    <td class="nivel-${l.nivel}">${escapeHtml(l.titulo)}</td><td class="num">${formatMoney(l.valor)}</td></tr>`).join("");
+/**
+ * Ref. hierárquica das linhas do BP pela ordem e pelo nível. Com raiz, a primeira conta do nível mais alto recebe a
+ * própria raiz ("1" Ativo, "3" PL); sem raiz, as contas do nível mais alto viram prefixo.1, prefixo.2…
+ */
+function refsBalanco(linhas, prefixo, comRaiz) {
+  if (!linhas.length) return [];
+  const topo = Math.min(...linhas.map(l => l.nivel));
+  const contadores = [];
+  return linhas.map(l => {
+    const n = l.nivel - topo;
+    contadores[n] = (contadores[n] || 0) + 1;
+    contadores.length = n + 1;
+    const partes = comRaiz ? contadores.slice(1) : contadores;
+    return [prefixo, ...partes].join(".");
+  });
+}
+
+function linhasBalanco(linhas, prefixo, comRaiz) {
+  const refs = refsBalanco(linhas, prefixo, comRaiz);
+  return linhas.map((l, i) => `<tr><td class="nivel-${l.nivel}">${refs[i]}</td>
+    <td class="nivel-${l.nivel}">${escapeHtml(l.titulo)}</td><td><small>${escapeHtml(l.codigo)}</small></td>
+    <td class="num">${formatMoney(l.valor)}</td></tr>`).join("");
 }
 
 function renderBp(bp, f) {
@@ -104,26 +137,26 @@ function renderBp(bp, f) {
       ${selo(bp.equilibrado, "EQUILIBRADO ✓ Ativo = Passivo + PL", "NÃO FECHA ✗")}</div>
     <div class="grid-2">
       <div class="table-wrap"><table>
-        <thead><tr><th colspan="2">ATIVO</th><th class="num">R$</th></tr></thead>
-        <tbody>${linhasBalanco(bp.ativo)}</tbody>
-        <tfoot><tr><th colspan="2">Total do Ativo</th><th class="num">${formatMoney(bp.totalAtivo)}</th></tr></tfoot>
+        <thead><tr><th>Ref.</th><th>Ativo</th><th>Conta</th><th class="num">R$</th></tr></thead>
+        <tbody>${linhasBalanco(bp.ativo, "1", true)}</tbody>
+        <tfoot><tr><th colspan="3">Total do Ativo</th><th class="num">${formatMoney(bp.totalAtivo)}</th></tr></tfoot>
       </table></div>
       <div class="table-wrap"><table>
-        <thead><tr><th colspan="2">PASSIVO</th><th class="num">R$</th></tr></thead>
+        <thead><tr><th>Ref.</th><th>Passivo</th><th>Conta</th><th class="num">R$</th></tr></thead>
         <tbody>
-          <tr><th colspan="2">2.1 Passivo Circulante (até 12 meses)</th><th class="num">${formatMoney(bp.totalPassivoCirculante)}</th></tr>
-          ${linhasBalanco(bp.passivoCirculante)}
-          <tr><th colspan="2">2.2 Passivo Não Circulante (após 12 meses)</th><th class="num">${formatMoney(bp.totalPassivoNaoCirculante)}</th></tr>
-          ${linhasBalanco(bp.passivoNaoCirculante)}
-          <tr><th colspan="2">Total do Passivo</th><th class="num">${formatMoney(bp.totalPassivo)}</th></tr>
-          <tr><th colspan="3">PATRIMÔNIO LÍQUIDO</th></tr>
-          ${linhasBalanco(bp.patrimonioLiquido)}
-          <tr><td></td><td>Resultado de exercícios anteriores</td><td class="num">${formatMoney(bp.resultadoExerciciosAnteriores)}</td></tr>
-          <tr><td></td><td>Resultado do exercício</td><td class="num">${formatMoney(bp.resultadoExercicio)}</td></tr>
+          <tr><th>2.1</th><th>Passivo Circulante (até 12 meses)</th><th></th><th class="num">${formatMoney(bp.totalPassivoCirculante)}</th></tr>
+          ${linhasBalanco(bp.passivoCirculante, "2.1", false)}
+          <tr><th>2.2</th><th>Passivo Não Circulante (após 12 meses)</th><th></th><th class="num">${formatMoney(bp.totalPassivoNaoCirculante)}</th></tr>
+          ${linhasBalanco(bp.passivoNaoCirculante, "2.2", false)}
+          <tr><th></th><th colspan="2">Total do Passivo</th><th class="num">${formatMoney(bp.totalPassivo)}</th></tr>
+          <tr><th>3</th><th colspan="3">Patrimônio Líquido</th></tr>
+          ${linhasBalanco(bp.patrimonioLiquido, "3.1", true)}
+          <tr><td>3.2</td><td>Resultado de exercícios anteriores</td><td></td><td class="num">${formatMoney(bp.resultadoExerciciosAnteriores)}</td></tr>
+          <tr><td>3.3</td><td>Resultado do exercício</td><td></td><td class="num">${formatMoney(bp.resultadoExercicio)}</td></tr>
         </tbody>
         <tfoot>
-          <tr><th colspan="2">Total do Patrimônio Líquido</th><th class="num">${formatMoney(bp.totalPatrimonioLiquido)}</th></tr>
-          <tr><th colspan="2">Passivo + PL</th><th class="num">${formatMoney(bp.totalPassivoEPatrimonioLiquido)}</th></tr>
+          <tr><th colspan="3">Total do Patrimônio Líquido</th><th class="num">${formatMoney(bp.totalPatrimonioLiquido)}</th></tr>
+          <tr><th colspan="3">Passivo + PL</th><th class="num">${formatMoney(bp.totalPassivoEPatrimonioLiquido)}</th></tr>
         </tfoot>
       </table></div>
     </div></div>`;

@@ -225,10 +225,17 @@ class BalancoOrcamentarioFinanceiroTest {
                         .param("periodo", "1").param("titularidade", "RAFAEL"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.balanceado").value(true))
-                .andExpect(jsonPath("$.receitas[0].referencia").value("1"));
+                .andExpect(jsonPath("$.receitas[0].referencia").value("1"))
+                .andExpect(jsonPath("$.receitas[0].codigoConta").value(""))
+                .andExpect(jsonPath("$.receitas[1].codigoConta").value("4.1"))
+                .andExpect(jsonPath("$.despesas[1].codigoConta").value("3.6.2"))
+                .andExpect(jsonPath("$.totalReceitas.codigoConta").value(""));
         mvc.perform(get("/api/v1/relatorios/bf").param("periodicidade", "ANO").param("ano", "2027"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.equilibrado").value(true));
+                .andExpect(jsonPath("$.equilibrado").value(true))
+                .andExpect(jsonPath("$.ingressos[2].referencia").value("1.1.1"))
+                .andExpect(jsonPath("$.ingressos[2].codigoConta").value("4.1 / 1.1.3"))
+                .andExpect(jsonPath("$.totalIngressos.codigoConta").value(""));
         mvc.perform(get("/api/v1/relatorios/bo").param("periodicidade", "MES").param("ano", "2027"))
                 .andExpect(status().isUnprocessableEntity());
     }

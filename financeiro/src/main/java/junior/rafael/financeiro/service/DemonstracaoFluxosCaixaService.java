@@ -36,6 +36,21 @@ public class DemonstracaoFluxosCaixaService {
     private static final String OUTROS = "O";
     private static final String SALDO_INICIAL = "SI";
     private static final String SALDO_FINAL_BF = "SFBF";
+    /** Grupos PCASP Familiar de cada linha analítica (coluna Conta); espelha linha(conta, entrada) e a parcela. */
+    private static final Map<String, String> CONTAS = Map.ofEntries(
+            Map.entry("1.1", "4.1 / 1.1.3"),
+            Map.entry("1.2", "4.3"),
+            Map.entry("1.3", "4.2"),
+            Map.entry("2.1", "3.2.1"),
+            Map.entry("2.2", "3"),
+            Map.entry("2.3", "3.6.2"),
+            Map.entry("3.1", "1.2"),
+            Map.entry("4.1", "1.2"),
+            Map.entry("5.1", "2.1 / 2.2"),
+            Map.entry("6.1", "2.1 / 2.2"),
+            Map.entry("6.2", "2.1 / 2.2"),
+            Map.entry(SALDO_INICIAL, "1.1.1"),
+            Map.entry(SALDO_FINAL_BF, "1.1.1"));
     /** Linhas que crescem com entrada de caixa; as demais crescem com saída. */
     private static final Set<String> LINHAS_DE_INGRESSO = Set.of("1.1", "1.2", "1.3", "3.1", "5.1", OUTROS);
 
@@ -46,7 +61,7 @@ public class DemonstracaoFluxosCaixaService {
         PeriodoRelatorio anterior = atual.anterior();
         Map<String, BigDecimal> a = apurar(fluxos(atual, titularidade));
         Map<String, BigDecimal> b = apurar(fluxos(anterior, titularidade));
-        Function<String[], LinhaDfc> linha = l -> new LinhaDfc(l[0], l[1], Integer.parseInt(l[2]),
+        Function<String[], LinhaDfc> linha = l -> new LinhaDfc(l[0], CONTAS.getOrDefault(l[0], ""), l[1], Integer.parseInt(l[2]),
                 a.getOrDefault(l[0], BigDecimal.ZERO), b.getOrDefault(l[0], BigDecimal.ZERO));
 
         List<LinhaDfc> operacionais = linhas(linha,
