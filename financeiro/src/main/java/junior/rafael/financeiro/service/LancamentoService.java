@@ -278,7 +278,7 @@ public class LancamentoService {
         ContratoPassivo contrato = contratoRepository.findById(contratoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Contrato " + contratoId + " não encontrado"));
         boolean naContaDoContrato = contrato.getConta().getId().equals(conta.getId());
-        if (!naContaDoContrato && !(conta.isPassivoExigivel() && contasJaUsadas.contains(conta.getId()))) {
+        if (!naContaDoContrato && !(conta.isDividaContratual() && contasJaUsadas.contains(conta.getId()))) {
             throw new RegraContabilException("CONTRATO_EM_CONTA_INVALIDA",
                     "Partida vinculada ao contrato " + contrato.getCredor() + " precisa estar na conta dele ("
                             + contrato.getConta().getCodigo() + "), não em " + conta.getCodigo());

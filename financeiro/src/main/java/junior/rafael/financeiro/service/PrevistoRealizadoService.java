@@ -86,7 +86,7 @@ public class PrevistoRealizadoService {
                 // Parcela cheia na conta do contrato; sem vínculo, na conta de passivo debitada (o BO conta a parcela
                 // inteira mesmo sem contrato)
                 Conta contaDaParcela = l.contrato() != null ? l.contrato().getConta() : l.partidas().stream()
-                        .filter(p -> p.getConta().isPassivoExigivel() && l.naturezaOriginal(p) == Natureza.D)
+                        .filter(p -> p.getConta().isDividaContratual() && l.naturezaOriginal(p) == Natureza.D)
                         .map(Partida::getConta).findFirst().orElse(null);
                 if (contaDaParcela != null) {
                     somar(contas, contaDaParcela, m, l.totalDebitos().multiply(l.sinal()), false);
@@ -110,7 +110,7 @@ public class PrevistoRealizadoService {
                 } else if (codigo.startsWith("1.2.") && !comPl) {
                     // Resgate (crédito com caixa) é entrada de capital, como a linha 2.2 do BO
                     somar(contas, conta, m, debito ? valor : comCaixa ? valor : valor.negate(), !debito && comCaixa);
-                } else if (conta.isPassivoExigivel()) {
+                } else if (conta.isDividaContratual()) {
                     // Captação (crédito com caixa) é entrada de capital, como a linha 2.1 do BO; crédito sem caixa fica fora
                     if (debito) {
                         somar(contas, conta, m, valor, false);

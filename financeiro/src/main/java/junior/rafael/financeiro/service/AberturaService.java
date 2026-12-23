@@ -62,7 +62,7 @@ public class AberturaService {
     @Transactional
     public void definirSaldoInicial(Long contaId, Titularidade titularidade, BigDecimal valor) {
         Conta conta = contaService.buscar(contaId);
-        if (conta.isPassivoExigivel()) {
+        if (conta.isDividaContratual()) {
             throw new RegraContabilException("SALDO_DE_PASSIVO_VEM_DOS_CONTRATOS",
                     "O saldo inicial de " + conta.getCodigo() + " é a soma dos contratos da conta; ajuste o inventário de passivos");
         }
@@ -87,13 +87,13 @@ public class AberturaService {
 
     /**
      * Cria, substitui ou remove o lançamento de abertura do titular a partir dos saldos informados.
-     * Saldos de passivo exigível informados são ignorados: vêm dos contratos do titular.
+     * Saldos de dívida informados são ignorados: vêm dos contratos do titular (valores de terceiros entram como vieram).
      */
     @Transactional
     public BigDecimal regravar(Titularidade titularidade, Map<Conta, BigDecimal> saldosInformados) {
         Map<Conta, BigDecimal> saldos = new LinkedHashMap<>();
         saldosInformados.forEach((conta, valor) -> {
-            if (!conta.isPassivoExigivel()) {
+            if (!conta.isDividaContratual()) {
                 saldos.put(conta, valor);
             }
         });

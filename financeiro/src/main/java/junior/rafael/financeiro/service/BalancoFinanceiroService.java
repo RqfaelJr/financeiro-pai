@@ -137,6 +137,8 @@ public class BalancoFinanceiroService {
         if (codigo.startsWith("4.1.") || codigo.startsWith("1.1.3.")) return "1.1.1";
         if (codigo.startsWith("4.3.")) return "1.1.2";
         if (codigo.startsWith("4.2.")) return "1.1.3";
+        // Valores de terceiros (2.1.4.x) não são dívida: depósito/restituição extraorçamentária
+        if (codigo.startsWith("2.1.4.")) return entrada ? "3" : "7";
         if (codigo.startsWith("2.1.") || codigo.startsWith("2.2.")) return entrada ? "1.2.1" : "5.2.2";
         if (codigo.startsWith("1.2.")) return entrada ? "1.2.2" : "5.2.3";
         if (codigo.startsWith("2.3.")) return entrada ? "2" : "6";

@@ -4,6 +4,14 @@
   "metadata": {
     "exercicio": 2027,
     "dataBase": "2027-01-01",
+    "tipoCarga": "MODELO_VALORES_FICTICIOS",
+    "geradoEm": "2026-12-22",
+    "compatibilidade": {
+      "manualRegras": "v1.9",
+      "pcasp": "v1.3",
+      "orcamento": "v1.3",
+      "planilha": "v1.8"
+    },
     "titularesValidos": [
       "RAFAEL",
       "MARISA",
@@ -28,7 +36,7 @@
     },
     {
       "codigo": "1.1.2.01",
-      "titulo": "Cartão Vale Alimentação (Saldo Benefício VA)",
+      "titulo": "Cartão Vale Alimentação",
       "classe": "1 - Ativo",
       "subgrupo": "Ativo Circulante",
       "natureza": "DEVEDORA",
@@ -39,7 +47,8 @@
       "saldoInicial": 600,
       "tetoMensalReferencia": 0,
       "foraCaixaLivre": true,
-      "status": "ATIVA"
+      "status": "ATIVA",
+      "observacoes": "Saldo fictício do modelo; o real vem do extrato do cartão VA em 31/12/2026"
     },
     {
       "natureza": "DEVEDORA",
@@ -55,6 +64,22 @@
       "titularidade": "COMUM",
       "classificacaoDfc": "Não se aplica",
       "regime": "CONTROLE"
+    },
+    {
+      "codigo": "1.1.5.01",
+      "titulo": "Aplicações Financeiras — Recursos de Terceiros",
+      "classe": "1 - Ativo",
+      "subgrupo": "Ativo Circulante",
+      "natureza": "DEVEDORA",
+      "tipo": "ANALITICA",
+      "titularidade": "COMUM",
+      "classificacaoDfc": "Não se aplica",
+      "regime": "COMPETENCIA",
+      "saldoInicial": 1000,
+      "tetoMensalReferencia": 0,
+      "foraCaixaLivre": true,
+      "status": "ATIVA",
+      "observacoes": "Saldo fictício do modelo (espelho de 2.1.4.01); o real vem do extrato do fundo em 31/12/2026"
     },
     {
       "codigo": "1.2.1.01",
@@ -73,7 +98,7 @@
     },
     {
       "codigo": "1.2.2.01",
-      "titulo": "Previdência Privada (Saldo Acumulado — Fusesc)",
+      "titulo": "Previdência Privada (FUSESC)",
       "classe": "1 - Ativo",
       "subgrupo": "Ativo Não Circulante",
       "natureza": "DEVEDORA",
@@ -132,36 +157,6 @@
       "status": "ATIVA"
     },
     {
-      "codigo": "2.1.2.02",
-      "titulo": "Cartão de Crédito a Pagar — Nubank",
-      "classe": "2 - Passivo",
-      "subgrupo": "Passivo Circulante",
-      "natureza": "CREDORA",
-      "tipo": "ANALITICA",
-      "titularidade": "COMUM",
-      "classificacaoDfc": "Operacional",
-      "regime": "COMPETENCIA",
-      "saldoInicial": 0,
-      "tetoMensalReferencia": 0,
-      "foraCaixaLivre": false,
-      "status": "ATIVA"
-    },
-    {
-      "codigo": "2.1.2.03",
-      "titulo": "Cartão de Crédito a Pagar — Magalu",
-      "classe": "2 - Passivo",
-      "subgrupo": "Passivo Circulante",
-      "natureza": "CREDORA",
-      "tipo": "ANALITICA",
-      "titularidade": "COMUM",
-      "classificacaoDfc": "Operacional",
-      "regime": "COMPETENCIA",
-      "saldoInicial": 0,
-      "tetoMensalReferencia": 0,
-      "foraCaixaLivre": false,
-      "status": "ATIVA"
-    },
-    {
       "codigo": "2.1.3.01",
       "titulo": "Passivos em Atraso / Negociação (Cooperforte, PicPay, Novaverde)",
       "classe": "2 - Passivo",
@@ -175,6 +170,22 @@
       "tetoMensalReferencia": 0,
       "foraCaixaLivre": false,
       "status": "ATIVA"
+    },
+    {
+      "codigo": "2.1.4.01",
+      "titulo": "Depósitos e Valores de Terceiros a Restituir",
+      "classe": "2 - Passivo",
+      "subgrupo": "Passivo Circulante",
+      "natureza": "CREDORA",
+      "tipo": "ANALITICA",
+      "titularidade": "COMUM",
+      "classificacaoDfc": "Não se aplica",
+      "regime": "COMPETENCIA",
+      "saldoInicial": 1000,
+      "tetoMensalReferencia": 0,
+      "foraCaixaLivre": false,
+      "status": "ATIVA",
+      "observacoes": "Contrapartida espelho de 1.1.5.01 (recursos de terceiros sob custódia); saldo fictício do modelo"
     },
     {
       "codigo": "2.2.1.01",
@@ -201,7 +212,7 @@
       "titularidade": "COMUM",
       "classificacaoDfc": "Não se aplica",
       "regime": "COMPETENCIA",
-      "saldoInicial": 60271.64,
+      "saldoInicial": 61473.36,
       "tetoMensalReferencia": 0,
       "foraCaixaLivre": false,
       "status": "ATIVA"
