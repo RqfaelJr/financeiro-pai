@@ -1,5 +1,6 @@
 package junior.rafael.financeiro.repository;
 
+import junior.rafael.financeiro.domain.conta.Conta;
 import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,6 +11,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ContratoPassivoRepository extends JpaRepository<ContratoPassivo, Long> {
+
+    boolean existsByConta(Conta conta);
 
     Optional<ContratoPassivo> findByIdExterno(String idExterno);
 

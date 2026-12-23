@@ -84,14 +84,17 @@ class ContaServiceTest {
     }
 
     @Test
-    void contaComPartidasNaoPodeSerExcluidaMasPodeSerInativadaComSaldoZerado() {
+    void contaComPartidasTravaOCodigoMasPodeSerInativadaComSaldoZerado() {
         Conta banco = contaService.criar(analitica("1.1.1.01", "Banco do Brasil"));
         Conta salario = contaService.criar(analitica("4.1.1.01", "Salários ou Rendas"));
         lancar(banco, salario, "100.00");
 
-        assertThatThrownBy(() -> contaService.excluir(banco.getId()))
+        // Com lançamento: título muda, código (classe, subgrupo, natureza) não
+        contaService.editar(banco.getId(), analitica("1.1.1.01", "Banco do Brasil — Conta Única"));
+        assertThat(contaRepository.findById(banco.getId()).orElseThrow().getTitulo()).isEqualTo("Banco do Brasil — Conta Única");
+        assertThatThrownBy(() -> contaService.editar(banco.getId(), analitica("1.1.1.02", "Banco do Brasil")))
                 .isInstanceOf(RegraContabilException.class)
-                .extracting("codigo").isEqualTo("CONTA_COM_LANCAMENTOS");
+                .extracting("codigo").isEqualTo("CODIGO_IMUTAVEL");
         // Patrimonial com saldo não inativa; resultado (classe 4) inativa com qualquer saldo
         assertThatThrownBy(() -> contaService.inativar(banco.getId()))
                 .isInstanceOf(RegraContabilException.class)
@@ -108,12 +111,19 @@ class ContaServiceTest {
     }
 
     @Test
-    void contaSemPartidasPodeSerExcluida() {
-        Conta banco = contaService.criar(analitica("1.1.1.01", "Banco do Brasil"));
+    void contaSemLancamentoMudaDeCodigoClasseENatureza() {
+        Conta conta = contaService.criar(analitica("1.1.1.02", "Cadastrada no lugar errado"));
 
-        contaService.excluir(banco.getId());
+        contaService.editar(conta.getId(), analitica("2.1.4.02", "Valores de terceiros"));
 
-        assertThat(contaRepository.findByCodigo("1.1.1.01")).isEmpty();
+        Conta movida = contaRepository.findById(conta.getId()).orElseThrow();
+        assertThat(movida.getCodigo()).isEqualTo("2.1.4.02");
+        assertThat(movida.getNatureza()).isEqualTo(NaturezaConta.CREDORA);
+        assertThat(movida.getPai().getCodigo()).isEqualTo("2.1.4");
+        assertThat(contaRepository.findByCodigo("1.1.1.02")).isEmpty();
+        assertThatThrownBy(() -> contaService.editar(conta.getId(), analitica("2.1.4", "Sem máscara")))
+                .isInstanceOf(RegraContabilException.class)
+                .extracting("codigo").isEqualTo("CODIGO_INVALIDO");
     }
 
     @Test

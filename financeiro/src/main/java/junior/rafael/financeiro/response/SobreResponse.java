@@ -1,15 +1,22 @@
 package junior.rafael.financeiro.response;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
- * Versões compatíveis vigentes dos documentos de referência: manual de regras (MGS), plano de contas PCASP Familiar
- * (PCF), orçamento (POA) e planilha Painel de Controle (PCS); modoEnsaio avisa que a trava de data do fechamento está
- * desligada; changelog do mais recente para o mais antigo.
+ * "Sobre o Sistema" (MGS v1.9, 4.3.1): identificação e versão, compatibilidade documental (MGS, PCF, POA e PCS),
+ * créditos da equipe, modo ensaio (trava de data do fechamento desligada) e changelog do mais recente.
  */
-public record SobreResponse(String sistema, int exercicioBase, String manualRegras, String pcasp, String orcamento,
-                            String planilha, boolean modoEnsaio, List<EntradaChangelog> changelog) {
+public record SobreResponse(String nome, String versao, Instant dataBuild, int exercicio, String ambiente,
+                            Compatibilidade compatibilidade, List<Credito> creditos, boolean modoEnsaio,
+                            List<EntradaChangelog> changelog) {
 
-    public record EntradaChangelog(String data, String titulo, List<String> itens) {
+    public record Compatibilidade(String manualRegras, String pcasp, String orcamento, String planilha) {
+    }
+
+    public record Credito(String papel, String nome) {
+    }
+
+    public record EntradaChangelog(String versao, String data, String titulo, List<String> itens) {
     }
 }

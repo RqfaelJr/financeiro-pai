@@ -1,5 +1,18 @@
 [
   {
+    "versao": "1.0.0-mvp",
+    "data": "2026-12-23",
+    "titulo": "Integração CIM, Plano de Contas sem exclusão e MGS v1.9",
+    "itens": [
+      "Importação mensal do CIM (export_controle_mari_2027.csv): só o PIX efetivamente transferido vira receita 4.1.1.02",
+      "Conferências do CIM (PIX × 1.1.1.01, repasse previsto × PIX, continuidade dos saldos) com log de conciliação, sem DELETE",
+      "Alerta de divergência CIM × 1.1.1.01 na pré-validação do fechamento",
+      "Plano de Contas: só Inativar/Reativar (PCF v1.3); código, classe e natureza editáveis apenas em conta sem lançamento",
+      "Protocolo do fechamento por SHA-256 curto, também no validacoes.csv; snapshot com VA, passivo total e nº de lançamentos"
+    ]
+  },
+  {
+    "versao": "1.0.0-mvp",
     "data": "2026-12-22",
     "titulo": "Plano de contas PCF v1.3 e recursos de terceiros",
     "itens": [
@@ -10,6 +23,7 @@
     ]
   },
   {
+    "versao": "1.0.0-mvp",
     "data": "2026-12-22",
     "titulo": "Travas de segurança do fechamento e das exclusões",
     "itens": [
@@ -21,6 +35,7 @@
     ]
   },
   {
+    "versao": "1.0.0-mvp",
     "data": "2026-12-22",
     "titulo": "Modal de Fechamento com protocolo de auditoria",
     "itens": [
@@ -31,6 +46,7 @@
     ]
   },
   {
+    "versao": "1.0.0-mvp",
     "data": "2026-12-22",
     "titulo": "Ajustes pré-carga",
     "itens": [
@@ -41,6 +57,7 @@
     ]
   },
   {
+    "versao": "1.0.0-mvp",
     "data": "2026-12-21",
     "titulo": "Fase 3: demonstrativos e auditoria",
     "itens": [
@@ -50,6 +67,7 @@
     ]
   },
   {
+    "versao": "1.0.0-mvp",
     "data": "2026-12-09",
     "titulo": "Fases 1 e 2: núcleo contábil, orçamento e normas",
     "itens": [

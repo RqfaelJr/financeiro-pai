@@ -6,7 +6,9 @@ import junior.rafael.financeiro.configuration.ModoEnsaio;
 import junior.rafael.financeiro.response.BackupResponse;
 import junior.rafael.financeiro.response.SobreResponse;
 import junior.rafael.financeiro.service.BackupService;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,7 +20,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
 
-/** Selo "Sobre o Sistema" (versões de scf.versoes.* e changelog.json) e backup do banco sob demanda. */
+/** "Sobre o Sistema" (sistema.* do application.properties, build-info e changelog.json) e backup sob demanda. */
 @RestController
 @RequestMapping("/api/v1/sistema")
 public class SistemaController {
@@ -26,12 +28,22 @@ public class SistemaController {
     private final SobreResponse sobre;
     private final BackupService backupService;
 
-    public SistemaController(@Value("${scf.versoes.manual-regras}") String manualRegras,
-                             @Value("${scf.versoes.pcasp}") String pcasp,
-                             @Value("${scf.versoes.orcamento}") String orcamento,
-                             @Value("${scf.versoes.planilha}") String planilha,
-                             ModoEnsaio modoEnsaio, ObjectMapper objectMapper, BackupService backupService) {
-        this.sobre = new SobreResponse("Sistema Contábil Familiar (SCF)", 2027, manualRegras, pcasp, orcamento, planilha,
+    public SistemaController(Environment env, ObjectProvider<BuildProperties> build, ModoEnsaio modoEnsaio,
+                             ObjectMapper objectMapper, BackupService backupService) {
+        BuildProperties b = build.getIfAvailable();
+        this.sobre = new SobreResponse(env.getRequiredProperty("sistema.nome"), env.getRequiredProperty("sistema.versao"),
+                b == null ? null : b.getTime(), env.getRequiredProperty("sistema.exercicio", Integer.class),
+                env.getRequiredProperty("sistema.ambiente"),
+                new SobreResponse.Compatibilidade(env.getRequiredProperty("sistema.compatibilidade.manual-regras"),
+                        env.getRequiredProperty("sistema.compatibilidade.pcasp"),
+                        env.getRequiredProperty("sistema.compatibilidade.orcamento"),
+                        env.getRequiredProperty("sistema.compatibilidade.planilha")),
+                List.of(new SobreResponse.Credito("Concepção, Arquitetura Contábil (MCASP/AFO) e Governança",
+                                env.getRequiredProperty("sistema.creditos.concepcao")),
+                        new SobreResponse.Credito("Desenvolvimento e Engenharia de Software Java/Spring Boot",
+                                env.getRequiredProperty("sistema.creditos.desenvolvimento")),
+                        new SobreResponse.Credito("Gestão Colaborativa e Controle Auxiliar",
+                                env.getRequiredProperty("sistema.creditos.gestao"))),
                 modoEnsaio.ativo(), changelog(objectMapper));
         this.backupService = backupService;
     }

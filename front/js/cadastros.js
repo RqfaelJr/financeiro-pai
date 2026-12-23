@@ -67,17 +67,15 @@ function linhaConta(c) {
 }
 
 /**
- * Um botão só para tirar a conta do plano (Manual, Anexo I, A1.3 item 5): com lançamentos, Inativar (preserva o Razão);
- * sem lançamentos, Excluir. Conta inativa mostra sempre Reativar, para nunca ficar travada.
+ * Conta nunca é apagada (PCF v1.3, cap. 4, item 5): analítica ativa mostra Inativar; inativa mostra sempre Reativar,
+ * para nunca ficar travada.
  */
 function botaoRemover(c) {
-  const reativar = c.status === "INATIVA"
-    ? `<button type="button" class="btn btn-sm" onclick="reativarConta(${c.id})">Reativar</button>` : "";
-  if (c.movimentada) {
-    return reativar || `<button type="button" class="btn btn-sm btn-danger-soft" title="Tem lançamentos: sai do plano por inativação" onclick="inativarConta(${c.id})">Inativar</button>`;
+  if (c.status === "INATIVA") {
+    return `<button type="button" class="btn btn-sm" onclick="reativarConta(${c.id})">Reativar</button>`;
   }
-  if (contas.some(x => x.codigoPai === c.codigo)) return reativar;
-  return reativar + `<button type="button" class="btn btn-sm btn-danger-soft" title="Sem lançamentos: pode ser excluída" onclick="excluirConta(${c.id})">Excluir</button>`;
+  return c.tipo === "ANALITICA"
+    ? `<button type="button" class="btn btn-sm btn-danger-soft" onclick="inativarConta(${c.id})">Inativar</button>` : "";
 }
 
 function resumoConta(c) {
@@ -86,14 +84,22 @@ function resumoConta(c) {
     ["Lançamentos", c.movimentada ? "Sim" : "Nenhum"]];
 }
 
+/**
+ * Conta sem lançamento (nem saldo, orçamento ou contrato) pode trocar o código — e com ele classe, subgrupo e natureza;
+ * com lançamento, só título e atributos. O backend confere a mesma regra.
+ */
 function modalConta(id) {
   const c = contas.find(x => x.id === id);
+  const codigoTravado = c && (c.movimentada || c.tipo !== "ANALITICA");
   abrirModal({
     titulo: c ? `Editar conta ${c.codigo}` : "Nova conta analítica",
     corpo: `
+      ${c ? `<p class="page-subtitle" style="margin-bottom:12px">${codigoTravado
+        ? "Conta com lançamento (ou sintética): código, classe e natureza ficam travados para não quebrar o histórico."
+        : "Conta sem lançamento: dá para corrigir o código; classe, subgrupo e natureza acompanham o novo código."}</p>` : ""}
       <div class="grid-2">
         <div class="form-group"><label>Código (C.G.S.CC)</label>
-          <input class="form-control" id="mCodigo" value="${escapeHtml(c ? c.codigo : "")}" placeholder="Ex.: 3.4.2.03" ${c ? "readonly" : ""} /></div>
+          <input class="form-control" id="mCodigo" value="${escapeHtml(c ? c.codigo : "")}" placeholder="Ex.: 3.4.2.03" ${codigoTravado ? "readonly" : ""} /></div>
         <div class="form-group"><label>Título</label>
           <input class="form-control" id="mTitulo" value="${escapeHtml(c ? c.titulo : "")}" /></div>
         <div class="form-group"><label>Classificação DFC</label>
@@ -160,18 +166,6 @@ function inativarConta(id) {
     rotulo: "Confirmar inativação",
     perigo: true,
     acao: async () => { await api(`/contas/${id}/inativar`, { method: "POST" }); toast("Conta inativada."); render(); }
-  });
-}
-
-function excluirConta(id) {
-  const c = contas.find(x => x.id === id);
-  confirmarAcao({
-    titulo: `Excluir conta ${c.codigo}`,
-    resumo: resumoConta(c),
-    aviso: "A conta não tem lançamentos e será apagada do plano de vez.",
-    rotulo: "Confirmar exclusão",
-    perigo: true,
-    acao: async () => { await api(`/contas/${id}`, { method: "DELETE" }); toast("Conta excluída."); render(); }
   });
 }
 

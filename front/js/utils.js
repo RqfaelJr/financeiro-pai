@@ -23,7 +23,7 @@ function montarLayout(rotaAtiva, contexto) {
       <div class="topbar-left">
         <button type="button" class="menu-toggle" id="btnMenuToggle" aria-label="Alternar menu">☰</button>
         <a class="brand-logo" href="${raiz}index.html" style="text-decoration:none">
-          <span class="brand-badge">SCF</span><span>Sistema Contábil Familiar</span>
+          <span class="brand-badge">SCF</span><span>Sistema de Controle Familiar</span>
         </a>
         <span class="topbar-divider">|</span>
         <span class="topbar-context">${escapeHtml(contexto)}</span>
@@ -60,6 +60,7 @@ function montarLayout(rotaAtiva, contexto) {
   document.getElementById("btnSobre").addEventListener("click", abrirSobre);
   carregarRodape();
   document.getElementById("modalClose").addEventListener("click", fecharModal);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") fecharModal(); });
   document.getElementById("modalBackdrop").addEventListener("click", e => {
     if (e.target.id === "modalBackdrop") fecharModal();
   });
@@ -85,34 +86,41 @@ async function obterSobre() {
 async function carregarRodape() {
   let s;
   try { s = await obterSobre(); } catch (e) { return; }
+  const c = s.compatibilidade;
   document.getElementById("versoesRodape").textContent =
-    `MGS ${s.manualRegras} · PCF ${s.pcasp} · POA ${s.orcamento} · PCS ${s.planilha}`;
+    `Sistema de Controle Familiar v${s.versao} • Manuais ${c.manualRegras} / Orçamento ${c.orcamento}`;
   if (s.modoEnsaio) {
     document.getElementById("topbarRight").insertAdjacentHTML("afterbegin",
       `<span class="badge badge-danger" title="Trava de data do fechamento desligada (SCF_ENSAIO)">MODO ENSAIO</span>`);
   }
 }
 
-/** Selo "Sobre o Sistema": versões compatíveis vigentes e changelog (GET /sistema/sobre). */
+/** "Sobre o Sistema" (MGS v1.9, 4.3.1): identificação, compatibilidade, créditos, status e changelog (GET /sistema/sobre). */
 async function abrirSobre() {
   const s = await tentar(obterSobre);
   if (!s) return;
-  const linha = (rotulo, versao) => `<tr><td>${rotulo}</td><td>${escapeHtml(versao)}</td></tr>`;
+  const linha = (rotulo, valor) => `<tr><td>${rotulo}</td><td>${valor}</td></tr>`;
+  const c = s.compatibilidade;
+  const build = s.dataBuild ? new Date(s.dataBuild).toLocaleString("pt-BR") : "—";
   abrirModal({
     titulo: "Sobre o Sistema",
-    corpo: `<p><strong>${escapeHtml(s.sistema)}</strong> — exercício base ${s.exercicioBase}</p>
-      ${s.modoEnsaio ? `<p><span class="badge badge-danger">MODO ENSAIO</span> trava de data do fechamento desligada.</p>` : ""}
-      <p class="page-subtitle" style="margin-bottom:8px">Versões compatíveis vigentes:</p>
+    corpo: `<h4>Identificação &amp; versão</h4>
       <div class="table-wrap"><table class="sobre-versoes"><tbody>
-        ${linha("Manual de Regras (MGS)", s.manualRegras)}
-        ${linha("Plano de Contas PCASP Familiar (PCF)", s.pcasp)}
-        ${linha("Orçamento (POA)", s.orcamento)}
-        ${linha("Planilha Painel de Controle (PCS)", s.planilha)}
+        ${linha("Sistema", escapeHtml(s.nome))}
+        ${linha("Versão", escapeHtml(s.versao))}
+        ${linha("Build", escapeHtml(build))}
+        ${linha("Compatibilidade", `manualRegras: ${escapeHtml(c.manualRegras)} · pcasp: ${escapeHtml(c.pcasp)}
+          · orcamento: ${escapeHtml(c.orcamento)} · planilha: ${escapeHtml(c.planilha)}`)}
       </tbody></table></div>
-      <h4 style="margin-top:14px">Histórico de mudanças</h4>
-      <div class="changelog">${s.changelog.map(e => `<div class="changelog-item">
-        <strong>${formatDateBR(e.data)} — ${escapeHtml(e.titulo)}</strong>
-        <ul>${e.itens.map(i => `<li>${escapeHtml(i)}</li>`).join("")}</ul></div>`).join("")}</div>`
+      <h4 style="margin-top:14px">Créditos da equipe</h4>
+      <ul class="lista-creditos">${s.creditos.map(k => `<li><strong>${escapeHtml(k.nome)}</strong><br /><small>${escapeHtml(k.papel)}</small></li>`).join("")}</ul>
+      <h4 style="margin-top:14px">Últimas melhorias</h4>
+      <div class="changelog">${s.changelog.slice(0, 5).map(e => `<div class="changelog-item">
+        <strong>v${escapeHtml(e.versao)} · ${formatDateBR(e.data)} — ${escapeHtml(e.titulo)}</strong>
+        <ul>${e.itens.map(i => `<li>${escapeHtml(i)}</li>`).join("")}</ul></div>`).join("")}</div>
+      <h4 style="margin-top:14px">Status técnico</h4>
+      <p>Ambiente: ${escapeHtml(s.ambiente)} · Exercício ativo: ${s.exercicio}
+        ${s.modoEnsaio ? ` · <span class="badge badge-danger">MODO ENSAIO</span> trava de data do fechamento desligada` : ""}</p>`
   });
 }
 

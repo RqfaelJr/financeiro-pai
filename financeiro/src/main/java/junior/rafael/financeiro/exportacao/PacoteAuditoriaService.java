@@ -73,7 +73,7 @@ public class PacoteAuditoriaService {
         BoResponse bo = boService.bo(Periodicidade.ANO, exercicio, null, titular);
         BfResponse bf = bfService.bf(Periodicidade.ANO, exercicio, null, titular);
         DfcResponse dfc = dfcService.dfc(Periodicidade.ANO, exercicio, null, titular);
-        List<Validacao> validacoes = validacoes(balancete, bp, bo, bf, dfc);
+        List<Validacao> validacoes = validacoes(exercicio, balancete, bp, bo, bf, dfc);
 
         return new PacoteAuditoria(exercicio, titular, LocalDateTime.now(), inicio, fim, validacoes, balancete, bp,
                 relatorioService.dre(Periodicidade.ANO, exercicio, null, titular), bo, bf, dfc,
@@ -102,7 +102,7 @@ public class PacoteAuditoriaService {
         LocalDate inicio = LocalDate.of(exercicio, 1, 1);
         LocalDate fim = LocalDate.of(exercicio, 12, 31);
         TabelaCsv tabela = switch (nome) {
-            case "validacoes" -> TabelaCsv.de(nome, validacoes(relatorioService.balancete(inicio, fim, titular),
+            case "validacoes" -> TabelaCsv.de(nome, validacoes(exercicio, relatorioService.balancete(inicio, fim, titular),
                     relatorioService.balancoPatrimonial(fim, titular), boService.bo(Periodicidade.ANO, exercicio, null, titular),
                     bfService.bf(Periodicidade.ANO, exercicio, null, titular),
                     dfcService.dfc(Periodicidade.ANO, exercicio, null, titular)), Validacao.class);
@@ -128,8 +128,19 @@ public class PacoteAuditoriaService {
                 LocalDate.of(exercicio, 12, 1)).stream().map(PeriodosResponse.Evento::of).toList();
     }
 
-    private static List<Validacao> validacoes(BalanceteResponse balancete, BalancoPatrimonialResponse bp, BoResponse bo,
-                                              BfResponse bf, DfcResponse dfc) {
+    /** Selos dos demonstrativos e, por mês fechado, o protocolo vigente do fechamento (MGS v1.9, 4.2, camada 4). */
+    private List<Validacao> validacoes(int exercicio, BalanceteResponse balancete, BalancoPatrimonialResponse bp,
+                                       BoResponse bo, BfResponse bf, DfcResponse dfc) {
+        List<Validacao> validacoes = new ArrayList<>(selos(balancete, bp, bo, bf, dfc));
+        Map<String, PeriodosResponse.Evento> ultimoPorMes = new LinkedHashMap<>();
+        fechamentos(exercicio).forEach(e -> ultimoPorMes.put(e.competencia(), e));
+        ultimoPorMes.values().stream().filter(e -> e.protocolo() != null)
+                .forEach(e -> validacoes.add(new Validacao("fechamento " + e.competencia(), e.protocolo(), true)));
+        return validacoes;
+    }
+
+    private static List<Validacao> selos(BalanceteResponse balancete, BalancoPatrimonialResponse bp, BoResponse bo,
+                                         BfResponse bf, DfcResponse dfc) {
         return List.of(
                 new Validacao("balancete", "Débitos = Créditos", balancete.equilibrado()),
                 new Validacao("bp", "EQUILIBRADO", bp.equilibrado()),

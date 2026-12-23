@@ -989,6 +989,7 @@ tr.row-total td {
 .btn-danger:hover { filter: brightness(0.92); }
 .resumo-confirmacao th { width: 120px; text-transform: none; letter-spacing: 0; font-size: 12.5px; vertical-align: top; }
 .versoes-rodape { display: block; margin-top: 6px; font-size: 11px; }
+.lista-creditos { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .changelog { max-height: 260px; overflow-y: auto; font-size: 12.5px; }
 .changelog-item { margin-bottom: 10px; }
 .changelog-item ul { margin: 4px 0 0 18px; padding: 0; }

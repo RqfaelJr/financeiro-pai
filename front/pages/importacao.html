@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Importação / Exportação — Sistema Contábil Familiar</title>
+  <title>Importação / Exportação — Sistema de Controle Familiar</title>
   <link rel="stylesheet" href="../css/app.css" />
 </head>
 <body>
@@ -55,6 +55,75 @@
         </div>
         <div id="linksExportacao"></div>
       </div>`;
+
+    /* CIM do FCCP (MGS v1.9, 4.4.1): só o PIX entra no SCF; conferências e log, sem apagar nada. */
+    main.insertAdjacentHTML("beforeend", `
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">CIM — Controle da Marisa (FCCP)</h3></div>
+        <p class="page-subtitle" style="margin-bottom:12px">Arquivo <code>export_controle_mari_2027.csv</code> (UTF-8 sem BOM,
+          separador ;, ponto decimal, 16 colunas). Só o <strong>PIX efetivamente transferido</strong> vira lançamento
+          (4.1.1.02 contra 1.1.1.01, titular Marisa), e só quando o mês ainda não tem esse PIX no banco. Saldos e repasse
+          previsto ficam no FCCP e servem apenas às conferências. Reenvios não duplicam; retificação vira versão nova.</p>
+        <div class="filters-row">
+          <div class="form-group"><label>Arquivo CIM (.csv)</label><input type="file" accept=".csv,text/csv" class="form-control" id="arquivoCim" /></div>
+          <div class="form-group"><label>&nbsp;</label><button type="button" class="btn" id="btnPreviaCim">Gerar prévia</button></div>
+          <div class="form-group"><label>&nbsp;</label><button type="button" class="btn btn-primary" id="btnImportarCim" disabled>Importar</button></div>
+        </div>
+        <div id="resultadoCim"></div>
+        <h4 style="margin-top:12px">Meses importados em 2027</h4>
+        <div id="situacaoCim"></div>
+      </div>`);
+
+    const ROTULO_CONFERENCIA = { PIX_X_BANCO: "PIX × 1.1.1.01", REPASSE_X_PIX: "Repasse previsto × PIX", CONTINUIDADE: "Continuidade dos saldos" };
+    const ROTULO_LANCAMENTO = { CRIADO: "PIX lançado", JA_LANCADO: "já no banco", SEM_PIX: "sem PIX", MES_FECHADO: "mês fechado: não lançado" };
+    let csvCim = null;
+
+    function conferenciasCim(lista) {
+      return lista.map(c => `<div class="${c.ok ? "verif-ok" : "verif-alerta"}"><span class="verif-icone">${c.ok ? "✓" : "⚠"}</span>
+        ${ROTULO_CONFERENCIA[c.codigo] || c.codigo}${c.ok ? "" : `: <small>${escapeHtml(c.mensagem)}</small>`}</div>`).join("");
+    }
+
+    async function enviarCim(simular) {
+      const r = await tentar(() => api("/importacao/cim", { method: "POST", arquivo: csvCim, params: { simular } }));
+      if (!r) return;
+      document.getElementById("resultadoCim").innerHTML = `<p><strong>${simular ? "Prévia (nada foi gravado)" : "Importado"}</strong></p>
+        <div class="table-wrap"><table><thead><tr><th>Mês</th><th>Versão</th><th>Situação</th><th class="num">Repasse previsto</th>
+          <th class="num">PIX</th><th class="num">PIX no banco</th><th>Lançamento</th><th>Conferências</th></tr></thead>
+        <tbody>${r.meses.map(m => `<tr><td>${m.mes}</td><td>${m.versao}</td><td>${m.situacao}</td>
+          <td class="num">${m.repassePrevisto == null ? "—" : formatMoney(m.repassePrevisto)}</td>
+          <td class="num">${formatMoney(m.pixEfetivamenteTransferido)}</td><td class="num">${formatMoney(m.pixNoBanco)}</td>
+          <td>${ROTULO_LANCAMENTO[m.lancamento] || m.lancamento}</td><td>${conferenciasCim(m.conferencias)}</td></tr>`).join("")}</tbody></table></div>`;
+      document.getElementById("btnImportarCim").disabled = !simular;
+      if (!simular) { toast("CIM importado."); situacaoCim(); }
+    }
+
+    async function situacaoCim() {
+      const s = await tentar(() => api("/importacao/cim", { params: { exercicio: 2027 } }));
+      if (!s) return;
+      document.getElementById("situacaoCim").innerHTML = s.meses.length ? `<div class="table-wrap"><table>
+        <thead><tr><th>Mês</th><th>Versão</th><th>Status FCCP</th><th class="num">PIX</th><th class="num">PIX no banco</th><th>PIX × 1.1.1.01</th></tr></thead>
+        <tbody>${s.meses.map(m => `<tr><td>${m.mes}</td><td>${m.versao}</td><td>${escapeHtml(m.statusMes || "")}</td>
+          <td class="num">${formatMoney(m.pixEfetivamenteTransferido)}</td><td class="num">${formatMoney(m.pixNoBanco)}</td>
+          <td>${conferenciasCim([m.pixXBanco])}</td></tr>`).join("")}</tbody></table></div>
+        <details style="margin-top:8px"><summary>Log de conciliação (${s.log.length})</summary>
+          <div class="table-wrap"><table><thead><tr><th>Quando</th><th>Mês</th><th>Evento</th><th>Mensagem</th></tr></thead>
+          <tbody>${s.log.slice(0, 50).map(g => `<tr><td>${formatDateBR(g.registradoEm)} ${g.registradoEm.slice(11, 16)}</td><td>${g.mes}</td>
+            <td>${g.ok ? "" : "⚠ "}${g.codigo}</td><td>${escapeHtml(g.mensagem)}</td></tr>`).join("")}</tbody></table></div></details>`
+        : "<small>Nenhum CIM importado ainda.</small>";
+    }
+
+    document.getElementById("arquivoCim").addEventListener("change", async e => {
+      // Arquivo em binário: o texto do navegador tiraria o BOM, que o CIM não pode ter
+      csvCim = e.target.files[0] || null;
+      document.getElementById("btnImportarCim").disabled = true;
+      document.getElementById("resultadoCim").innerHTML = "";
+    });
+    document.getElementById("btnPreviaCim").addEventListener("click", () => {
+      if (!csvCim) { toast("Escolha o arquivo do CIM.", "erro"); return; }
+      enviarCim(true);
+    });
+    document.getElementById("btnImportarCim").addEventListener("click", () => enviarCim(false));
+    situacaoCim();
 
     /* Backup rápido do banco antes de mexer em lote; o fechamento mensal faz um automaticamente. */
     main.insertAdjacentHTML("beforeend", `

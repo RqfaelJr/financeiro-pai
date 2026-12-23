@@ -97,9 +97,12 @@ function etapaConciliacao(mes) {
     corpo: `${etapasFechamento(2)}
       <div class="table-wrap"><table><tbody>
         ${linha("Saldo 1.1.1.01 — Banco do Brasil no fim do mês", r.saldoBanco)}
+        ${linha("Saldo 1.1.2.01 — Cartão Vale Alimentação", r.saldoVa)}
+        ${linha("Passivo total no fim do mês", r.passivoTotal)}
         ${linha("Receitas do mês (DRE)", r.receitas)}
         ${linha("Despesas do mês (DRE)", r.despesas)}
-        ${linha("Resultado do mês", r.resultado)}
+        ${linha("Resultado do mês (DRE)", r.resultado)}
+        <tr><td>Lançamentos no mês</td><td class="num">${r.totalLancamentos}</td></tr>
         ${linha("Parcelas contratuais pagas (BO 4.1)", r.parcelas)}
         ${linha(`Gastos variáveis (teto ${formatMoney(r.tetoVariavel)})`, r.consumidoVariavel)}
       </tbody></table></div>

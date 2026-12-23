@@ -62,10 +62,4 @@ public class ContaController {
         aberturaService.definirSaldoInicial(id, request.titularidade(), request.valor());
         return ResponseEntity.noContent().build();
     }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> excluir(@PathVariable Long id) {
-        contaService.excluir(id);
-        return ResponseEntity.noContent().build();
-    }
 }
