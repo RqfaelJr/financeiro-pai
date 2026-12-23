@@ -146,7 +146,8 @@ public class ImportacaoService {
     }
 
     /**
-     * O total dos contratos precisa bater com o passivo exigível (2.1 + 2.2) do plano de contas. Só confere quando o
+     * O total dos contratos precisa bater com a dívida do plano de contas (2.1 + 2.2, sem os valores de terceiros
+     * 2.1.4.x, que não têm contrato). Só confere quando o
      * pacote traz plano e inventário juntos; um CSV só de contratos ou só de contas não tem com o que comparar.
      */
     private static void validarContratosContraPassivo(List<ContaImportada> plano, List<ContratoImportado> inventario) {
@@ -155,6 +156,7 @@ public class ImportacaoService {
         }
         BigDecimal exigivel = plano.stream()
                 .filter(c -> c.codigo().startsWith("2.1.") || c.codigo().startsWith("2.2."))
+                .filter(c -> !c.codigo().startsWith("2.1.4."))
                 .map(c -> valor(c.saldoInicial()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal contratos = inventario.stream()
@@ -179,9 +181,9 @@ public class ImportacaoService {
     }
 
     /**
-     * Saldos de ativo entram na abertura do titular. Uma conta que já está em alguma abertura não é tocada,
-     * para que a reimportação não desfaça o saldo ajustado depois pela tela de saldo inicial.
-     * O passivo exigível não vem daqui: entra com os contratos.
+     * Saldos de ativo e de valores de terceiros (2.1.4.x) entram na abertura do titular. Uma conta que já está em
+     * alguma abertura não é tocada, para que a reimportação não desfaça o saldo ajustado depois pela tela de saldo
+     * inicial. A dívida não vem daqui: entra com os contratos.
      */
     private void importarAberturas(List<ContaImportada> plano) {
         Set<Conta> jaNaAbertura = new HashSet<>();
@@ -193,7 +195,7 @@ public class ImportacaoService {
         }
         Set<Titularidade> alterados = EnumSet.noneOf(Titularidade.class);
         plano.stream()
-                .filter(c -> c.codigo().startsWith("1."))
+                .filter(c -> c.codigo().startsWith("1.") || c.codigo().startsWith("2.1.4."))
                 .filter(c -> valor(c.saldoInicial()).signum() != 0)
                 .forEach(c -> {
                     Conta conta = contaPorCodigo(c.codigo());

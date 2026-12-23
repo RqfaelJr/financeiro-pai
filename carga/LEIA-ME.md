@@ -20,8 +20,12 @@ com as correções abaixo para alinhá-lo ao Manual (Anexo I):
   (os 2 consignados BB e os 3 empréstimos Fusesc separados; Crédito Salário com parcela R$ 524,22 e 46 parcelas;
   Renegociação BB R$ 60.861,13 a 1,48% em 80 parcelas). `formaDebito` marca o desconto em folha. O Nubank (saldo zero)
   fica sem contrato até haver fatura. Em 21/12/2026 saiu a fatura do Cartão Magalu (DIV-02, R$ 1.201,72, quitada em
-  20/12), para o inventário bater com a aba 6 da planilha (POA v1.2): ficam **11 contratos** e a conta 2.1.2.03 entra
-  zerada, pronta para faturas futuras.
+  20/12), para o inventário bater com a aba 6 da planilha (POA v1.2): ficam **11 contratos**.
+- **PCF v1.3 (22/12/2026):** saem as contas 2.1.2.02 (Nubank) e 2.1.2.03 (Magalu), recriadas se houver fatura; títulos
+  "Cartão Vale Alimentação" (1.1.2.01) e "Previdência Privada (FUSESC)" (1.2.2.01); entram 1.1.5.01 Aplicações Financeiras
+  — Recursos de Terceiros e 2.1.4.01 Depósitos e Valores de Terceiros a Restituir, em espelho. A 2.1.4.01 não é dívida:
+  o saldo inicial vem do pacote (não de contrato), fica fora do orçamento e do Método Avalanche e, no BF, o dinheiro de
+  terceiros que passa pelo banco é recebimento/pagamento extraorçamentário.
 
 - **Contas de gasto variável (Norma 3, "Separação de Contas"):** 3.2.2.03 Alimentação & Supermercado, 3.3.2.01 Saúde
   Preventiva & Farmácia, 3.4.2.01 Transporte & Mobilidade e 3.6.1.03 Lazer & Diversos, com `"gastoVariavel": true`. Só o que é lançado nelas consome o teto do mês. Na planilha, as linhas da
@@ -38,9 +42,13 @@ Enquanto os dados reais não chegam, estes valores são fictícios (coerentes, m
 |---|---|---|---|
 | 1.1.1.01 Banco do Brasil — Conta Corrente | R$ 1.500,00 | estimativa | saldo do extrato em 31/12/2026 |
 | 1.1.2.01 Cartão Vale Alimentação | R$ 600,00 | estimativa | saldo do cartão VA em 31/12/2026 |
+| 1.1.5.01 e 2.1.4.01 Recursos de terceiros (espelho) | R$ 1.000,00 | estimativa | extrato do fundo RF LP High em 31/12/2026 |
 | DIV-05 Consignado BB Marisa (e 2.1.1.02) | R$ 8.520,35 | valor presente de 12 × 786,02 a 1,60% a.m. | saldo principal do extrato |
 
-Com eles: Ativo R$ 394.200,93, Passivo R$ 332.727,57, PL R$ 61.473,36 (o teste `PacoteCargaRealTest` acompanha esses números).
+Com eles: Ativo R$ 395.200,93, Passivo R$ 333.727,57, PL R$ 61.473,36 (o teste `PacoteCargaRealTest` acompanha esses números).
+
+O pacote real (v4, 22/12/2026) está em `pacote-carga-inicial-2027-real.json`, fora do Git. O `PacoteCargaRealTest`
+também o importa quando o arquivo existe na máquina e confere o BP de abertura pelas somas do próprio arquivo.
 
 ## Decisões para a carga real (21/12/2026)
 

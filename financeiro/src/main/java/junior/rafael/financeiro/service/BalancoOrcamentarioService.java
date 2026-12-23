@@ -193,7 +193,7 @@ public class BalancoOrcamentarioService {
                     } else {
                         somar(valores, "4.3", REALIZADA, debito ? valor : valor.negate());
                     }
-                } else if (conta.isPassivoExigivel()) {
+                } else if (conta.isDividaContratual()) {
                     if (debito) {
                         somar(valores, "4.2", REALIZADA, valor);
                     } else if (comCaixa) {

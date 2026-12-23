@@ -254,7 +254,7 @@ public class ContratoService {
 
     private Conta contaDePassivo(Long contaId) {
         Conta conta = contaService.buscar(contaId);
-        if (!conta.isPassivoExigivel() || !conta.isLancavel()) {
+        if (!conta.isDividaContratual() || !conta.isLancavel()) {
             throw new RegraContabilException("CONTA_CONTRATO_INVALIDA",
                     "Contrato precisa de uma conta analítica ativa de passivo exigível (2.1 ou 2.2), não " + conta.getCodigo());
         }

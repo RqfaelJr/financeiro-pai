@@ -1,6 +1,16 @@
 [
   {
     "data": "2026-12-22",
+    "titulo": "Plano de contas PCF v1.3 e recursos de terceiros",
+    "itens": [
+      "Contas 1.1.5.01 e 2.1.4.01 para recursos de terceiros sob custódia, com saldo inicial próprio (sem contrato)",
+      "Valores de terceiros fora do orçamento e do Método Avalanche; no BF entram como extraorçamentários",
+      "Cartões Nubank (2.1.2.02) e Magalu (2.1.2.03) fora do pacote de carga; títulos de 1.1.2.01 e 1.2.2.01 atualizados",
+      "Compatível com MGS v1.9, PCF v1.3, POA v1.3 e PCS v1.8"
+    ]
+  },
+  {
+    "data": "2026-12-22",
     "titulo": "Travas de segurança do fechamento e das exclusões",
     "itens": [
       "Fechamento só depois do último dia do mês (modo ensaio desliga a trava)",

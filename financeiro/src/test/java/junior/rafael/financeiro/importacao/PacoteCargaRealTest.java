@@ -17,12 +17,15 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** O pacote que vai ao banco em 01/01/2027 (carga/ na raiz do repositório) importa e fecha o BP de abertura. */
 @IntegrationTest
 class PacoteCargaRealTest {
 
     static final Path PACOTE = Path.of("../carga/pacote-carga-inicial-2027.json");
+    /** Pacote com os dados reais: só existe na máquina da família (fora do Git); sem ele o teste é pulado. */
+    static final Path PACOTE_REAL = Path.of("../carga/pacote-carga-inicial-2027-real.json");
     static final LocalDate ABERTURA = LocalDate.of(2027, 1, 1);
 
     @Autowired
@@ -53,7 +56,10 @@ class PacoteCargaRealTest {
         // BB e empréstimos Fusesc descontados em folha
         assertThat(contratoRepository.count()).isEqualTo(11);
         assertThat(contratoRepository.findByIdExterno("DIV-02")).isEmpty();
-        assertThat(contaRepository.findByCodigo("2.1.2.03")).isPresent(); // a conta fica, zerada, para faturas futuras
+        // PCF v1.3: cartões Nubank e Magalu saem do plano (recriados se houver fatura); Ourocard fica
+        assertThat(contaRepository.findByCodigo("2.1.2.02")).isEmpty();
+        assertThat(contaRepository.findByCodigo("2.1.2.03")).isEmpty();
+        assertThat(contaRepository.findByCodigo("2.1.2.01")).isPresent();
         assertThat(contratoRepository.findAll()).filteredOn(ContratoPassivo::isDescontoEmFolha)
                 .extracting(ContratoPassivo::getIdExterno)
                 .containsExactlyInAnyOrder("DIV-03", "DIV-04", "DIV-05", "DIV-07", "DIV-08", "DIV-09");
@@ -63,8 +69,14 @@ class PacoteCargaRealTest {
                 .isLessThan(salario.getValorParcela());
 
         BalancoPatrimonialResponse bp = relatorioService.balancoPatrimonial(ABERTURA, null);
-        assertThat(bp.totalAtivo()).isEqualByComparingTo("394200.93"); // BB e VA com saldos fictícios (carga/LEIA-ME.md)
-        assertThat(bp.totalPassivo()).isEqualByComparingTo("332727.57");
+        // BB, VA e recursos de terceiros com saldos fictícios (carga/LEIA-ME.md)
+        assertThat(bp.totalAtivo()).isEqualByComparingTo("395200.93");
+        // 11 contratos + 2.1.4.01, espelho dos recursos de terceiros (1.1.5.01), sem contrato
+        assertThat(bp.totalPassivo()).isEqualByComparingTo("333727.57");
+        assertThat(bp.passivoCirculante()).filteredOn(l -> l.codigo().equals("2.1.4.01"))
+                .singleElement().satisfies(l -> assertThat(l.valor()).isEqualByComparingTo("1000"));
+        assertThat(bp.ativo()).filteredOn(l -> l.codigo().equals("1.1.5.01"))
+                .singleElement().satisfies(l -> assertThat(l.valor()).isEqualByComparingTo("1000"));
         assertThat(bp.totalPatrimonioLiquido()).isEqualByComparingTo("61473.36");
 
         BigDecimal somaDosTitulares = BigDecimal.ZERO;
@@ -74,5 +86,32 @@ class PacoteCargaRealTest {
             somaDosTitulares = somaDosTitulares.add(doTitular.totalPatrimonioLiquido());
         }
         assertThat(somaDosTitulares).isEqualByComparingTo(bp.totalPatrimonioLiquido());
+    }
+
+    /**
+     * O pacote real importa e o BP de abertura bate com o próprio pacote: ativo = soma dos saldos da classe 1, passivo =
+     * contratos + valores de terceiros (2.1.4.x) e PL = saldo de 2.3.1.01. Nenhum valor real fica no código.
+     */
+    @Test
+    void pacoteRealDaMaquinaFechaComOsSaldosDoProprioArquivo() throws Exception {
+        assumeTrue(Files.exists(PACOTE_REAL), "sem carga/pacote-carga-inicial-2027-real.json nesta máquina");
+        PacoteCargaInicial pacote = objectMapper.readValue(Files.readString(PACOTE_REAL), PacoteCargaInicial.class);
+
+        importacaoService.importar(pacote, false);
+
+        BigDecimal ativo = somaDoPlano(pacote, "1.");
+        BigDecimal terceiros = somaDoPlano(pacote, "2.1.4.");
+        BigDecimal contratos = pacote.inventarioPassivos().stream().map(PacoteCargaInicial.ContratoImportado::saldoDevedor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BalancoPatrimonialResponse bp = relatorioService.balancoPatrimonial(ABERTURA, null);
+        assertThat(bp.equilibrado()).isTrue();
+        assertThat(bp.totalAtivo()).isEqualByComparingTo(ativo);
+        assertThat(bp.totalPassivo()).isEqualByComparingTo(contratos.add(terceiros));
+        assertThat(bp.totalPatrimonioLiquido()).isEqualByComparingTo(somaDoPlano(pacote, "2.3.1."));
+    }
+
+    private static BigDecimal somaDoPlano(PacoteCargaInicial pacote, String prefixo) {
+        return pacote.planoContas().stream().filter(c -> c.codigo().startsWith(prefixo) && c.saldoInicial() != null)
+                .map(PacoteCargaInicial.ContaImportada::saldoInicial).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

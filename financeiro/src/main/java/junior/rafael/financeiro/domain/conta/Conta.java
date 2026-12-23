@@ -66,8 +66,21 @@ public class Conta {
         return tipo == TipoConta.ANALITICA && status == StatusConta.ATIVA;
     }
 
-    /** Passivo exigível (2.1 curto prazo, 2.2 longo prazo): onde ficam os contratos de dívida. */
+    /** Passivo exigível (2.1 curto prazo, 2.2 longo prazo), com a dívida e os valores de terceiros: entra no BP. */
     public boolean isPassivoExigivel() {
         return codigo.startsWith("2.1.") || codigo.startsWith("2.2.");
+    }
+
+    /**
+     * Valores de terceiros sob custódia (2.1.4.x, PCF v1.3): exigível sem contrato, espelho de 1.1.5.x. Fica fora do
+     * orçamento e do Método Avalanche; no BF é recebimento/pagamento extraorçamentário.
+     */
+    public boolean isValoresDeTerceiros() {
+        return codigo.startsWith("2.1.4.");
+    }
+
+    /** Dívida da família: passivo exigível com contratos (saldo de abertura vem do inventário de passivos). */
+    public boolean isDividaContratual() {
+        return isPassivoExigivel() && !isValoresDeTerceiros();
     }
 }
