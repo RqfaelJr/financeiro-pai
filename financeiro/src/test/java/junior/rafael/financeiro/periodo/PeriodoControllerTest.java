@@ -61,7 +61,7 @@ class PeriodoControllerTest {
         mvc.perform(post("/api/v1/periodos/2027-01/fechar").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"saldoBancoConferido\":true,\"parcelasConferidas\":true}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.protocolo").value(org.hamcrest.Matchers.matchesPattern("SCF-2027-01-[A-Z2-9]{6}")))
+                .andExpect(jsonPath("$.protocolo").value(org.hamcrest.Matchers.matchesPattern("SCF-2027-01-[0-9A-F]{6}")))
                 .andExpect(jsonPath("$.fechados[0]").value("2027-01"))
                 .andExpect(jsonPath("$.historico[0].protocolo").exists())
                 .andExpect(jsonPath("$.backup.ok").exists());

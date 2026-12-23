@@ -13,9 +13,12 @@ public record PreValidacaoFechamentoResponse(String mes, boolean podeFechar, Lis
     public record Verificacao(String codigo, String descricao, boolean ok, String detalhe) {
     }
 
-    /** saldoBanco: 1.1.1.01 no último dia do mês; parcelas: realizado da linha 4.1 do BO (parcela cheia). */
-    public record Resumo(BigDecimal saldoBanco, BigDecimal saldoTransitoria, BigDecimal receitas, BigDecimal despesas,
-                         BigDecimal resultado, BigDecimal parcelas, BigDecimal tetoVariavel,
-                         BigDecimal consumidoVariavel) {
+    /**
+     * Snapshot do mês (MGS v1.9, 4.2, camada 3): saldos de 1.1.1.01 e 1.1.2.01 e passivo total no último dia, resultado
+     * da DRE e total de lançamentos; parcelas: realizado da linha 4.1 do BO (parcela cheia).
+     */
+    public record Resumo(BigDecimal saldoBanco, BigDecimal saldoVa, BigDecimal passivoTotal, BigDecimal saldoTransitoria,
+                         BigDecimal receitas, BigDecimal despesas, BigDecimal resultado, long totalLancamentos,
+                         BigDecimal parcelas, BigDecimal tetoVariavel, BigDecimal consumidoVariavel) {
     }
 }

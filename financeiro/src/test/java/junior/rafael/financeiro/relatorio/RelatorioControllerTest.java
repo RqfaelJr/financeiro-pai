@@ -71,12 +71,16 @@ class RelatorioControllerTest {
     void sobreOSistemaMostraAsVersoesCompativeis() throws Exception {
         mvc.perform(get("/api/v1/sistema/sobre"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.exercicioBase").value(2027))
-                .andExpect(jsonPath("$.manualRegras").value("v1.9"))
-                .andExpect(jsonPath("$.pcasp").value("v1.3"))
-                .andExpect(jsonPath("$.orcamento").value("v1.3"))
-                .andExpect(jsonPath("$.planilha").value("v1.8"))
+                .andExpect(jsonPath("$.nome").value("SCF - Sistema de Controle Familiar"))
+                .andExpect(jsonPath("$.versao").value("1.0.0-mvp"))
+                .andExpect(jsonPath("$.exercicio").value(2027))
+                .andExpect(jsonPath("$.compatibilidade.manualRegras").value("v1.9"))
+                .andExpect(jsonPath("$.compatibilidade.pcasp").value("v1.3"))
+                .andExpect(jsonPath("$.compatibilidade.orcamento").value("v1.3"))
+                .andExpect(jsonPath("$.compatibilidade.planilha").value("v1.8"))
+                .andExpect(jsonPath("$.creditos.length()").value(3))
                 .andExpect(jsonPath("$.modoEnsaio").value(false))
+                .andExpect(jsonPath("$.changelog[0].versao").value("1.0.0-mvp"))
                 .andExpect(jsonPath("$.changelog[0].itens").isNotEmpty());
     }
 

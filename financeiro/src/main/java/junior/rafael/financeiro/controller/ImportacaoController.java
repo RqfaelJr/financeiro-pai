@@ -1,10 +1,13 @@
 package junior.rafael.financeiro.controller;
 
+import junior.rafael.financeiro.importacao.ImportacaoCimResultado;
+import junior.rafael.financeiro.importacao.ImportacaoCimService;
 import junior.rafael.financeiro.importacao.ImportacaoOrcamentoResultado;
 import junior.rafael.financeiro.importacao.ImportacaoOrcamentoService;
 import junior.rafael.financeiro.importacao.ImportacaoResultado;
 import junior.rafael.financeiro.importacao.ImportacaoService;
 import junior.rafael.financeiro.importacao.PacoteCargaInicial;
+import junior.rafael.financeiro.importacao.SituacaoCim;
 import junior.rafael.financeiro.importacao.TipoCsv;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +21,18 @@ public class ImportacaoController {
 
     private final ImportacaoService importacaoService;
     private final ImportacaoOrcamentoService importacaoOrcamentoService;
+    private final ImportacaoCimService importacaoCimService;
+
+    /** CIM do FCCP (export_controle_mari_2027.csv, UTF-8 sem BOM, ";", ponto decimal); simular=true só mostra a prévia. */
+    @PostMapping(value = "/cim", consumes = {"text/csv", "text/plain", "application/octet-stream"})
+    public ImportacaoCimResultado importarCim(@RequestBody byte[] csv, @RequestParam(defaultValue = "false") boolean simular) {
+        return importacaoCimService.importar(new String(csv, StandardCharsets.UTF_8), simular);
+    }
+
+    @GetMapping("/cim")
+    public SituacaoCim situacaoCim(@RequestParam int exercicio) {
+        return importacaoCimService.situacao(exercicio);
+    }
 
     /** Com simular=true devolve a prévia (contratos com a conta sugerida) sem gravar nada. */
     @PostMapping("/pacote-carga-inicial")

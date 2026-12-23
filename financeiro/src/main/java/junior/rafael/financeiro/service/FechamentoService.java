@@ -1,6 +1,8 @@
 package junior.rafael.financeiro.service;
 
 import junior.rafael.financeiro.exception.RegraContabilException;
+import junior.rafael.financeiro.importacao.ImportacaoCimResultado;
+import junior.rafael.financeiro.importacao.ImportacaoCimService;
 import junior.rafael.financeiro.request.FechamentoRequest;
 import junior.rafael.financeiro.response.BoResponse;
 import junior.rafael.financeiro.response.DreResponse;
@@ -30,16 +32,15 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class FechamentoService {
 
-    private static final String CONTA_BANCO = "1.1.1.01";
 
     private final PeriodoService periodoService;
-    private final ContaService contaService;
     private final RelatorioService relatorioService;
     private final BalancoOrcamentarioService boService;
     private final BalancoFinanceiroService bfService;
     private final DemonstracaoFluxosCaixaService dfcService;
     private final OrcamentoService orcamentoService;
     private final PrevistoRealizadoService previstoRealizadoService;
+    private final ImportacaoCimService cimService;
 
     @Transactional(readOnly = true)
     public PreValidacaoFechamentoResponse preValidacao(YearMonth mes) {
@@ -83,12 +84,15 @@ public class FechamentoService {
         boolean dentroDoTeto = teto.teto().signum() == 0 || teto.consumido().compareTo(teto.teto()) <= 0;
         alertas.add(new Verificacao("TETO_VARIAVEL", "Gastos variáveis dentro do teto (Norma 3)", dentroDoTeto,
                 dentroDoTeto ? null : "Consumido R$ " + teto.consumido() + " de um teto de R$ " + teto.teto()));
+        ImportacaoCimResultado.Conferencia cim = cimService.conferenciaDoMes(mes);
+        alertas.add(new Verificacao("CIM", "PIX do CIM (FCCP) bate com 1.1.1.01", cim.ok(), cim.ok() ? null : cim.mensagem()));
 
         DreResponse dre = relatorioService.dre(Periodicidade.MES, ano, m, null);
         BigDecimal parcelas = bo.despesas().stream().filter(l -> l.referencia().equals("4.1"))
                 .map(BoResponse.LinhaDespesa::paga).findFirst().orElse(BigDecimal.ZERO);
-        Resumo resumo = new Resumo(contaService.saldo(CONTA_BANCO, fim), transitoria, dre.totalReceitas(),
-                dre.totalDespesas(), dre.resultado(), parcelas, teto.teto(), teto.consumido());
+        PeriodoService.Snapshot s = periodoService.snapshot(mes);
+        Resumo resumo = new Resumo(s.saldoBanco(), s.saldoVa(), s.passivoTotal(), transitoria, dre.totalReceitas(),
+                dre.totalDespesas(), dre.resultado(), s.totalLancamentos(), parcelas, teto.teto(), teto.consumido());
 
         boolean podeFechar = bloqueios.stream().allMatch(Verificacao::ok);
         return new PreValidacaoFechamentoResponse(mes.toString(), podeFechar, bloqueios, alertas, resumo);

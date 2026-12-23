@@ -10,6 +10,8 @@ import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.exception.RecursoNaoEncontradoException;
 import junior.rafael.financeiro.exception.RegraContabilException;
 import junior.rafael.financeiro.repository.ContaRepository;
+import junior.rafael.financeiro.repository.ContratoPassivoRepository;
+import junior.rafael.financeiro.repository.ItemOrcamentoRepository;
 import junior.rafael.financeiro.repository.PartidaRepository;
 import junior.rafael.financeiro.request.ContaRequest;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,8 @@ public class ContaService {
 
     private final ContaRepository contaRepository;
     private final PartidaRepository partidaRepository;
+    private final ItemOrcamentoRepository itemOrcamentoRepository;
+    private final ContratoPassivoRepository contratoRepository;
 
     @Transactional(readOnly = true)
     public List<Conta> listar() {
@@ -68,9 +72,17 @@ public class ContaService {
                 .orElseGet(() -> criar(new ContaRequest(codigo, titulo, classificacaoDfc, null, null)));
     }
 
+    /**
+     * Edita a conta. Título, DFC, regime, titular e gasto variável mudam sempre; o código (e com ele classe, subgrupo e
+     * natureza) só muda em conta analítica sem lançamento, saldo, orçamento nem contrato, para não quebrar o histórico.
+     */
     @Transactional
     public Conta editar(Long id, ContaRequest request) {
         Conta conta = buscar(id);
+        String novoCodigo = request.codigo() == null ? conta.getCodigo() : request.codigo().trim();
+        if (!novoCodigo.equals(conta.getCodigo())) {
+            mudarCodigo(conta, novoCodigo);
+        }
         conta.setTitulo(request.titulo());
         if (request.classificacaoDfc() != null) {
             conta.setClassificacaoDfc(request.classificacaoDfc());
@@ -81,6 +93,28 @@ public class ContaService {
             conta.setGastoVariavel(gastoVariavel(conta.getCodigo(), request.gastoVariavel()));
         }
         return conta;
+    }
+
+    private void mudarCodigo(Conta conta, String novoCodigo) {
+        if (conta.getTipo() != TipoConta.ANALITICA) {
+            throw new RegraContabilException("CODIGO_IMUTAVEL", "O código de conta sintética sai das contas abaixo dela");
+        }
+        if (partidaRepository.existsByConta(conta) || itemOrcamentoRepository.existsByConta(conta)
+                || contratoRepository.existsByConta(conta)) {
+            throw new RegraContabilException("CODIGO_IMUTAVEL", "A conta " + conta.getCodigo() + " já tem lançamento, saldo, "
+                    + "orçamento ou contrato: código, classe e natureza ficam travados (edite só título e atributos)");
+        }
+        if (!CODIGO_ANALITICA.matcher(novoCodigo).matches()) {
+            throw new RegraContabilException("CODIGO_INVALIDO",
+                    "Código " + novoCodigo + " fora da máscara C.G.S.CC (ex.: 1.1.1.01)");
+        }
+        if (contaRepository.findByCodigo(novoCodigo).isPresent()) {
+            throw new RegraContabilException("CODIGO_DUPLICADO", "Já existe a conta " + novoCodigo);
+        }
+        conta.setCodigo(novoCodigo);
+        conta.setPai(sinteticaPai(novoCodigo));
+        conta.setNatureza(NaturezaConta.daClasse(novoCodigo));
+        conta.setGastoVariavel(gastoVariavel(novoCodigo, conta.isGastoVariavel() && novoCodigo.startsWith("3.")));
     }
 
     /** Só despesa (classe 3) pode ser gasto variável da Norma 3. */
@@ -124,20 +158,6 @@ public class ContaService {
     @Transactional
     public void reativar(Long id) {
         buscar(id).setStatus(StatusConta.ATIVA);
-    }
-
-    @Transactional
-    public void excluir(Long id) {
-        Conta conta = buscar(id);
-        if (partidaRepository.existsByConta(conta)) {
-            throw new RegraContabilException("CONTA_COM_LANCAMENTOS",
-                    "A conta " + conta.getCodigo() + " tem lançamentos; inative-a em vez de excluir");
-        }
-        if (contaRepository.existsByPai(conta)) {
-            throw new RegraContabilException("CONTA_COM_FILHAS",
-                    "A conta " + conta.getCodigo() + " tem contas abaixo dela");
-        }
-        contaRepository.delete(conta);
     }
 
     /** Saldo acumulado até a data, no sentido da natureza da conta (sintéticas somam as filhas). */

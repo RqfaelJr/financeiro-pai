@@ -21,6 +21,26 @@ public interface PartidaRepository extends JpaRepository<Partida, Long> {
 
     boolean existsByConta(Conta conta);
 
+    @Query("""
+            select coalesce(sum(p.valor), 0) from Partida p
+            where p.natureza = :debito and p.lancamento.data between :inicio and :fim
+            """)
+    BigDecimal somaDebitos(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
+                           @Param("debito") Natureza debito);
+
+    /**
+     * Efeito na conta banco (débitos − créditos) dos lançamentos do período que também movimentam a conta de receita:
+     * o PIX da Marisa lançado em 1.1.1.01 contra 4.1.1.02, já líquido de estornos.
+     */
+    @Query("""
+            select coalesce(sum(case when p.natureza = :debito then p.valor else -p.valor end), 0) from Partida p
+            where p.conta.codigo = :banco and p.lancamento.data between :inicio and :fim
+              and exists (select q from Partida q where q.lancamento = p.lancamento and q.conta.codigo = :receita)
+            """)
+    BigDecimal efeitoNoBancoContraReceita(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim,
+                                          @Param("banco") String banco, @Param("receita") String receita,
+                                          @Param("debito") Natureza debito);
+
     /** Ids das contas com alguma partida: não podem ser excluídas, só inativadas (Manual, Anexo I, A1.3 item 5). */
     @Query("select distinct p.conta.id from Partida p")
     Set<Long> idsDeContasMovimentadas();

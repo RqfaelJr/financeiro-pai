@@ -102,7 +102,11 @@ class FechamentoModalTest {
         assertThat(v.podeFechar()).isTrue();
         assertThat(v.bloqueios()).extracting(Verificacao::codigo)
                 .containsExactly("ORDEM", "DATA", "TRANSITORIA", "BALANCETE", "BP", "BO", "BF", "DFC");
-        assertThat(v.alertas()).allMatch(Verificacao::ok);
+        // Salário e teto ok; o CIM do mês não foi importado, então esse alerta fica pendente
+        assertThat(v.alertas()).filteredOn(a -> !a.codigo().equals("CIM")).allMatch(Verificacao::ok);
+        assertThat(verificacao(v.alertas(), "CIM").ok()).isFalse();
+        assertThat(v.resumo().totalLancamentos()).isEqualTo(3);
+        assertThat(v.resumo().passivoTotal()).isEqualByComparingTo("0");
         assertThat(v.resumo().saldoBanco()).isEqualByComparingTo("4700.00");
         assertThat(v.resumo().saldoTransitoria()).isEqualByComparingTo("0");
         assertThat(v.resumo().receitas()).isEqualByComparingTo("5000.00");
@@ -147,8 +151,10 @@ class FechamentoModalTest {
 
         String protocolo = fechamentoService.fechar(JAN, CONCILIADO);
 
-        assertThat(protocolo).matches("SCF-2027-01-[A-HJ-KM-NP-Z2-9]{6}");
+        assertThat(protocolo).matches("SCF-2027-01-[0-9A-F]{6}");
         assertThat(periodoService.listar().historico().get(0).protocolo()).isEqualTo(protocolo);
+        assertThat(pacoteService.pacote(2027, null).validacoes())
+                .anySatisfy(val -> assertThat(val.indicador()).isEqualTo(protocolo));
         assertThat(pacoteService.pacote(2027, null).fechamentos())
                 .singleElement().satisfies(e -> assertThat(e.protocolo()).isEqualTo(protocolo));
 

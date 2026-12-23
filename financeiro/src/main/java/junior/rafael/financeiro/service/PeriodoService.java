@@ -1,11 +1,14 @@
 package junior.rafael.financeiro.service;
 
 import junior.rafael.financeiro.configuration.ModoEnsaio;
+import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.periodo.HistoricoPeriodo;
 import junior.rafael.financeiro.domain.periodo.HistoricoPeriodo.Acao;
 import junior.rafael.financeiro.domain.periodo.PeriodoFechado;
 import junior.rafael.financeiro.exception.RegraContabilException;
 import junior.rafael.financeiro.repository.HistoricoPeriodoRepository;
+import junior.rafael.financeiro.repository.LancamentoRepository;
+import junior.rafael.financeiro.repository.PartidaRepository;
 import junior.rafael.financeiro.repository.PeriodoFechadoRepository;
 import junior.rafael.financeiro.response.PeriodosResponse;
 import lombok.RequiredArgsConstructor;
@@ -13,9 +16,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.security.SecureRandom;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.time.format.DateTimeFormatter;
 import java.time.YearMonth;
 
@@ -30,15 +37,16 @@ import java.time.YearMonth;
 public class PeriodoService {
 
     static final String CONTA_TRANSITORIA = "1.1.3.01";
+    static final String CONTA_BANCO = "1.1.1.01";
+    static final String CONTA_VA = "1.1.2.01";
     private static final YearMonth PRIMEIRO_MES = YearMonth.from(ContratoService.DATA_CARGA);
-    /** Sem 0/O e 1/I/L, para o protocolo ser lido e digitado sem ambiguidade. */
-    private static final String ALFABETO_PROTOCOLO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-    private static final SecureRandom ALEATORIO = new SecureRandom();
     static final int JUSTIFICATIVA_MINIMA = 15;
 
     private final PeriodoFechadoRepository periodoRepository;
     private final HistoricoPeriodoRepository historicoRepository;
     private final ContaService contaService;
+    private final LancamentoRepository lancamentoRepository;
+    private final PartidaRepository partidaRepository;
     private final Clock relogio;
     private final ModoEnsaio modoEnsaio;
 
@@ -102,17 +110,43 @@ public class PeriodoService {
         return contaService.saldo(CONTA_TRANSITORIA, mes.atEndOfMonth());
     }
 
-    /** SCF-AAAA-MM-XXXXXX, único no histórico. */
+    /** Retrato do mês no último dia: entra no resumo do Modal de Fechamento e no hash do protocolo. */
+    public record Snapshot(BigDecimal saldoBanco, BigDecimal saldoVa, BigDecimal passivoTotal, BigDecimal somaDebitos,
+                           long totalLancamentos) {
+    }
+
+    @Transactional(readOnly = true)
+    public Snapshot snapshot(YearMonth mes) {
+        LocalDate inicio = mes.atDay(1);
+        LocalDate fim = mes.atEndOfMonth();
+        return new Snapshot(contaService.saldo(CONTA_BANCO, fim), contaService.saldo(CONTA_VA, fim),
+                contaService.saldo("2.1", fim).add(contaService.saldo("2.2", fim)),
+                partidaRepository.somaDebitos(inicio, fim, Natureza.D), lancamentoRepository.countByDataBetween(inicio, fim));
+    }
+
+    /**
+     * SCF-AAAA-MM-XXXXXX (MGS v1.9, 4.2, camada 4): XXXXXX = início do SHA-256 de ano/mês + timestamp + soma dos débitos
+     * + saldo final do banco + passivo total + nº de lançamentos. Colisão (raríssima) acrescenta um contador ao insumo.
+     */
     private String novoProtocolo(YearMonth mes) {
-        String protocolo;
-        do {
-            StringBuilder sufixo = new StringBuilder();
-            for (int i = 0; i < 6; i++) {
-                sufixo.append(ALFABETO_PROTOCOLO.charAt(ALEATORIO.nextInt(ALFABETO_PROTOCOLO.length())));
+        Snapshot s = snapshot(mes);
+        String insumo = mes + "|" + LocalDateTime.now(relogio) + "|" + s.somaDebitos().toPlainString() + "|"
+                + s.saldoBanco().toPlainString() + "|" + s.passivoTotal().toPlainString() + "|" + s.totalLancamentos();
+        for (int tentativa = 0; ; tentativa++) {
+            String protocolo = String.format("SCF-%d-%02d-%s", mes.getYear(), mes.getMonthValue(),
+                    sha256(tentativa == 0 ? insumo : insumo + "|" + tentativa).substring(0, 6).toUpperCase());
+            if (!historicoRepository.existsByProtocolo(protocolo)) {
+                return protocolo;
             }
-            protocolo = String.format("SCF-%d-%02d-%s", mes.getYear(), mes.getMonthValue(), sufixo);
-        } while (historicoRepository.existsByProtocolo(protocolo));
-        return protocolo;
+        }
+    }
+
+    private static String sha256(String texto) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(texto.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Transactional
