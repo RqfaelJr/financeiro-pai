@@ -2,6 +2,15 @@
   {
     "versao": "1.0.0-mvp",
     "data": "2026-12-26",
+    "titulo": "DCO: semáforo das fixas e gráficos offline",
+    "itens": [
+      "Despesa fixa até o orçado (≤ 100%) fica verde; vermelho só quando passa do orçado",
+      "Chart.js 4.4.7 guardado no projeto (front/vendor): os gráficos do DCO funcionam sem internet"
+    ]
+  },
+  {
+    "versao": "1.0.0-mvp",
+    "data": "2026-12-26",
     "titulo": "DCO nativo, ajuda rápida e ajustes",
     "itens": [
       "Aba DCO (Orçamento): KPIs, alertas com semáforo, execução por categoria, orçado × realizado, tendência YTD, DDR e maiores lançamentos",

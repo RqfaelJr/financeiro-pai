@@ -45,7 +45,7 @@ const COR_SEMAFORO = { VERMELHO: "dco-vermelho", AMARELO: "dco-amarelo", VERDE: 
 
 function renderDco(d) {
   const k = d.kpis;
-  const corExec = d.categorias.length ? semaforoGeral(Number(k.execucaoDespesa), Number(d.ritmoLinear)) : "VERDE";
+  const corExec = d.categorias.length ? semaforoGeral(Number(k.execucaoDespesa)) : "VERDE";
   document.getElementById("dco").innerHTML = `
     <div class="kpi-grid dco-kpis">
       <div class="kpi-card"><div class="kpi-label">Saldo orçamentário disponível ${ajuda("Orçado − realizado − comprometido das despesas do mês.")}</div>
@@ -68,7 +68,7 @@ function renderDco(d) {
     </div>
 
     <div class="card"><div class="card-header"><h3 class="card-title">Painel de alertas ativos</h3>
-      <small>Semáforo: vermelho &gt; 90% · amarelo 75–90% ou variável acima do ritmo + 15</small></div>
+      <small>Variáveis: vermelho &gt; 90% · amarelo 75–90% ou acima do ritmo + 15. Fixas: verde até o orçado, vermelho acima</small></div>
       <div class="dco-alertas">${alertasDco(d)}</div></div>
 
     <div class="dco-faixa">
@@ -99,8 +99,9 @@ function renderDco(d) {
   graficosDco(d);
 }
 
+/** Barra geral: vermelho só acima do orçado (o total mistura fixas, que cumprem a meta em 100%). */
 function semaforoGeral(execucao) {
-  return execucao > 90 ? "VERMELHO" : execucao > 75 ? "AMARELO" : "VERDE";
+  return execucao > 100 ? "VERMELHO" : execucao > 90 ? "AMARELO" : "VERDE";
 }
 
 function alertasDco(d) {

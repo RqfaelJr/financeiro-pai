@@ -128,9 +128,13 @@ public class DcoService {
                 semaforo[0], semaforo[1]);
     }
 
-    /** Precedência Vermelho > Amarelo > Verde (MGS 4.3.2); acima de 100% o rótulo é "Estourada". */
+    /**
+     * Precedência Vermelho > Amarelo > Verde (MGS 4.3.2); acima de 100% o rótulo é "Estourada". Despesa fixa até o
+     * orçado (≤ 100%) cumpriu a meta e fica verde: vermelho só quando passa do orçado (decisão de 26/12/2026).
+     */
     public static String[] semaforo(BigDecimal pct, BigDecimal ritmo, String natureza) {
         if (pct.compareTo(CEM) > 0) return new String[]{"VERMELHO", "Estourada"};
+        if (!"Variável".equals(natureza)) return new String[]{"VERDE", "Normal"};
         if (pct.compareTo(BigDecimal.valueOf(90)) > 0) return new String[]{"VERMELHO", "Crítico"};
         if (pct.compareTo(BigDecimal.valueOf(75)) > 0
                 || ("Variável".equals(natureza) && pct.compareTo(ritmo.add(BigDecimal.valueOf(15))) > 0)) {
