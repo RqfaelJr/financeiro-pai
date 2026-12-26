@@ -33,7 +33,9 @@ main.innerHTML = `
   </div>
   <div id="grade"></div>
   <div class="card">
-    <div class="card-header"><h3 class="card-title">Importar da planilha</h3></div>
+    <div class="card-header"><h3 class="card-title">Importar da planilha ${ajuda(
+      "Lê a aba 6_Orcamento_Fluxo_Anual (seções 1, 2 e 4). Não mexe nos lançamentos já feitos; a seção 3 (parcelas) só é "
+      + "comparada com os contratos cadastrados.")}</h3></div>
     <p class="page-subtitle" style="margin-bottom:12px">Na planilha: Arquivo → Fazer download → Microsoft Excel (.xlsx).
       O sistema lê a aba 6_Orcamento_Fluxo_Anual (seções 1, 2 e 4); as parcelas da seção 3 só são comparadas com os contratos.
       Rubricas já importadas que mudaram viram alterações orçamentárias.</p>
@@ -208,7 +210,9 @@ async function confirmarImportacao() {
 function renderHistorico(alteracoes) {
   document.getElementById("historico").innerHTML = `
     <div class="card">
-      <div class="card-header"><h3 class="card-title">Alterações orçamentárias ${exercicio} (${alteracoes.length})</h3></div>
+      <div class="card-header"><h3 class="card-title">Alterações orçamentárias ${exercicio} (${alteracoes.length}) ${ajuda(
+      "Cada revisão depois da carga inicial (planilha ou tela): valor anterior, novo valor e motivo. A dotação inicial fica "
+      + "preservada para o BO comparar inicial × atualizada.")}</h3></div>
       <div class="table-wrap"><table>
         <thead><tr><th>Registrada em</th><th>Vigência</th><th>Conta</th><th>Rubrica</th>
           <th class="num">Anterior</th><th class="num">Novo</th><th>Motivo</th></tr></thead>

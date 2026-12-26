@@ -125,6 +125,18 @@ public class LancamentoService {
         return lancamento;
     }
 
+    /**
+     * Marca (ou desmarca) o lançamento como conferido com o extrato. É só controle: não mexe em partidas, mas segue a
+     * trava do mês fechado para o histórico conciliado não mudar depois do fechamento.
+     */
+    @Transactional
+    public Lancamento conciliar(Long id, boolean conciliado) {
+        Lancamento lancamento = buscar(id);
+        exigirMesAberto(lancamento.getData());
+        lancamento.setConciliadoEm(conciliado ? java.time.LocalDateTime.now() : null);
+        return lancamento;
+    }
+
     /** Excluir um pagamento de parcela devolve a parcela ao contrato, como o estorno. */
     @Transactional
     public void excluir(Long id) {

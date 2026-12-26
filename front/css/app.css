@@ -936,6 +936,11 @@ tr.row-total td {
 }
 
 @media print {
+  /* BP: Ativo e Passivo um embaixo do outro para não cortar na página */
+  .bp-colunas { display: block !important; }
+  .bp-colunas > .table-wrap { margin-bottom: 12px; overflow: visible; }
+  .table-wrap { overflow: visible !important; }
+  .ajuda { display: none !important; }
   .topbar, .sidebar, .no-print, .toast-container, .modal-backdrop {
     display: none !important;
   }
@@ -993,6 +998,48 @@ tr.row-total td {
 .changelog { max-height: 260px; overflow-y: auto; font-size: 12.5px; }
 .changelog-item { margin-bottom: 10px; }
 .changelog-item ul { margin: 4px 0 0 18px; padding: 0; }
+/* Ajuda "?" (tooltip no hover/foco; .aberta no toque) */
+.ajuda { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px;
+  margin-left: 4px; padding: 0; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--bg-subtle);
+  color: var(--text-secondary); font-size: 11px; font-weight: 700; line-height: 1; cursor: help; vertical-align: middle;
+  text-transform: none; letter-spacing: 0; }
+.ajuda::after { content: attr(data-ajuda); position: absolute; z-index: 60; top: calc(100% + 6px); left: 50%;
+  transform: translateX(-50%); width: max-content; max-width: 280px; padding: 8px 10px; border-radius: var(--radius-sm);
+  background: #0f172a; color: #ffffff; font-size: 12px; font-weight: 400; line-height: 1.4; text-align: left;
+  white-space: normal; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.12s; }
+th .ajuda::after { left: auto; right: 0; transform: none; }
+.ajuda:hover::after, .ajuda:focus-visible::after, .ajuda.aberta::after { opacity: 1; visibility: visible; }
+/* DCO */
+.dco-kpis { margin-bottom: 16px; }
+.valor-negativo { color: var(--danger-text); }
+.valor-positivo { color: #047857; }
+.dco-barra { height: 8px; background: var(--bg-subtle); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+.dco-barra-preench { height: 100%; border-radius: 999px; }
+.dco-vermelho { background: #ef4444; } .dco-amarelo { background: #f59e0b; } .dco-verde { background: #059669; }
+.dco-disponibilidade { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border-color); font-weight: 600; }
+.dco-pendente { box-shadow: 0 0 0 1px #fcd34d; }
+.dco-alertas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.dco-alerta { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); }
+.dco-alerta.dco-vermelho { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.dco-alerta.dco-amarelo { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+.dco-alerta.dco-verde { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.dco-faixa { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; }
+.dco-faixa > .card { min-width: 0; }
+.dco-grafico { position: relative; height: 290px; }
+.dco-bullet { margin-bottom: 12px; }
+.dco-bullet-topo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 13px; margin-bottom: 4px; }
+.dco-bullet-trilho { position: relative; height: 18px; background: var(--bg-subtle); border: 1px solid var(--border-color);
+  border-radius: 6px; overflow: hidden; }
+.dco-bullet-real, .dco-bullet-comp { position: absolute; top: 0; bottom: 0; left: 0; }
+.dco-bullet-comp { background: rgba(129, 140, 248, 0.75); }
+.dco-bullet-teto { position: absolute; top: 0; bottom: 0; width: 3px; background: #0f172a; }
+.dco-bullet-ritmo { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #0f172a; border-left: 1px dashed #ffffff; }
+.dco-badge-vermelho { background: #fee2e2; color: #991b1b; } .dco-badge-amarelo { background: #fef3c7; color: #92400e; }
+.dco-badge-verde { background: #d1fae5; color: #065f46; }
+.dco-ddr { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 13px; }
+.dco-ddr > div { display: flex; justify-content: space-between; }
+@media (max-width: 900px) { .dco-faixa { grid-template-columns: 1fr; } }
 /* Sobre o Sistema */
 .sobre-link { display: inline-block; margin-top: 8px; color: var(--brand-primary); cursor: pointer; font-weight: 600; }
 .sobre-versoes { width: 100%; }

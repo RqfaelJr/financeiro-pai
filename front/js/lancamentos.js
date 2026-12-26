@@ -123,7 +123,7 @@ function modalLancamento(id) {
         <div class="form-group"><label>Data de competência</label><input type="date" class="form-control" id="mData" value="${l ? l.data : hoje}" onchange="avisoNorma3()" /></div>
         <div class="form-group"><label>Titular</label>
           <select class="form-control" id="mTitular" onchange="titularEditadoAMao = true">${opcoesTitular(l ? l.titularidade : "COMUM")}</select></div>
-        <div class="form-group"><label>Categoria</label><input class="form-control" id="mCategoria" value="${escapeHtml(l ? l.categoria : "")}" /></div>
+        <div class="form-group"><label>Categoria ${ajuda("Etiqueta gerencial opcional, só para filtrar e agrupar lançamentos. Não altera o Balanço nem a DRE.")}</label><input class="form-control" id="mCategoria" value="${escapeHtml(l ? l.categoria : "")}" /></div>
         <div class="form-group"><label>Histórico</label><input class="form-control" id="mHistorico" value="${escapeHtml(l ? l.historico : "")}" /></div>
       </div>
       <h4 style="margin:12px 0 8px">Partidas</h4>

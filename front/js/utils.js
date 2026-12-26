@@ -5,6 +5,7 @@ const ROTAS = [
   { id: "cadastros", titulo: "📝 Cadastros", href: "pages/cadastros.html" },
   { id: "lancamentos", titulo: "💳 Lançamentos", href: "pages/lancamentos.html" },
   { id: "orcamento", titulo: "📊 Orçamento", href: "pages/orcamento.html" },
+  { id: "dco", titulo: "📉 DCO (Orçamento)", href: "pages/dco.html" },
   { id: "projecao", titulo: "🧭 Projeção AFO", href: "pages/projecao.html" },
   { id: "relatorios", titulo: "📈 Relatórios", href: "pages/relatorios.html" },
   { id: "importacao", titulo: "🔄 Importação / Exportação", href: "pages/importacao.html" }
@@ -60,7 +61,14 @@ function montarLayout(rotaAtiva, contexto) {
   document.getElementById("btnSobre").addEventListener("click", abrirSobre);
   carregarRodape();
   document.getElementById("modalClose").addEventListener("click", fecharModal);
-  document.addEventListener("keydown", e => { if (e.key === "Escape") fecharModal(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { fecharModal(); fecharAjudas(); } });
+  // Ajuda "?": abre no clique/toque (celular) e fecha ao clicar fora; no computador também abre ao passar o mouse
+  document.addEventListener("click", e => {
+    const botao = e.target.closest(".ajuda");
+    const aberta = botao && botao.classList.contains("aberta");
+    fecharAjudas();
+    if (botao && !aberta) botao.classList.add("aberta");
+  });
   document.getElementById("modalBackdrop").addEventListener("click", e => {
     if (e.target.id === "modalBackdrop") fecharModal();
   });
@@ -148,6 +156,15 @@ async function executarAcaoConfirmada() {
   botao.disabled = true;
   const ok = await tentar(async () => { await acaoConfirmada(); return true; });
   if (ok) fecharModal(); else botao.disabled = false;
+}
+
+/** Ícone "?" discreto com balão de ajuda curta (hover no computador, toque no celular). */
+function ajuda(texto) {
+  return `<button type="button" class="ajuda no-print" aria-label="Ajuda: ${escapeHtml(texto)}" data-ajuda="${escapeHtml(texto)}">?</button>`;
+}
+
+function fecharAjudas() {
+  document.querySelectorAll(".ajuda.aberta").forEach(a => a.classList.remove("aberta"));
 }
 
 function fecharModal() {

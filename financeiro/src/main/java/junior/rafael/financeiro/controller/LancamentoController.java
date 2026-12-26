@@ -2,6 +2,7 @@ package junior.rafael.financeiro.controller;
 
 import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
+import junior.rafael.financeiro.request.ConciliacaoRequest;
 import junior.rafael.financeiro.request.EstornoRequest;
 import junior.rafael.financeiro.request.FiltroLancamentos;
 import junior.rafael.financeiro.request.LancamentoRequest;
@@ -57,6 +58,13 @@ public class LancamentoController {
     public ResponseEntity<LancamentoResponse> estornar(@PathVariable Long id, @RequestBody EstornoRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(LancamentoResponse.fromEntity(lancamentoService.estornar(id, request)));
+    }
+
+    /** Conciliação rápida (DCO e Lançamentos): corpo {"conciliado": true|false}. */
+    @PostMapping("/{id}/conciliacao")
+    @Transactional
+    public LancamentoResponse conciliar(@PathVariable Long id, @RequestBody ConciliacaoRequest request) {
+        return LancamentoResponse.fromEntity(lancamentoService.conciliar(id, request.conciliado()));
     }
 
     @DeleteMapping("/{id}")

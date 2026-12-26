@@ -133,9 +133,11 @@ function linhasBalanco(linhas, prefixo, comRaiz) {
 
 function renderBp(bp, f) {
   return `<div class="card">
-    <div class="card-header"><h3 class="card-title">Balanço Patrimonial em ${formatDateBR(bp.data)} — ${f.titularidade}</h3>
+    <div class="card-header"><h3 class="card-title">Balanço Patrimonial em ${formatDateBR(bp.data)} — ${f.titularidade} ${ajuda(
+      "Ativo = Passivo + PL: o que a família tem é igual ao que deve mais o patrimônio próprio. A 2.3.1.01 guarda o PL de "
+      + "abertura (01/01/2027), a diferença entre bens e dívidas no início do sistema.")}</h3>
       ${selo(bp.equilibrado, "EQUILIBRADO ✓ Ativo = Passivo + PL", "NÃO FECHA ✗")}</div>
-    <div class="grid-2">
+    <div class="grid-2 bp-colunas">
       <div class="table-wrap"><table>
         <thead><tr><th>Ref.</th><th>Ativo</th><th>Conta</th><th class="num">R$</th></tr></thead>
         <tbody>${linhasBalanco(bp.ativo, "1", true)}</tbody>
