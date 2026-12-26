@@ -5,9 +5,9 @@
     "exercicio": 2027,
     "dataBase": "2027-01-01",
     "tipoCarga": "MODELO_VALORES_FICTICIOS",
-    "geradoEm": "2026-12-22",
+    "geradoEm": "2026-12-26",
     "compatibilidade": {
-      "manualRegras": "v1.9",
+      "manualRegras": "v1.10",
       "pcasp": "v1.3",
       "orcamento": "v1.3",
       "planilha": "v1.8"

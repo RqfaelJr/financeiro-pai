@@ -196,7 +196,7 @@ async function previa() {
 
 async function confirmarImportacao() {
   const r = await tentar(() => api("/importacao/orcamento", {
-    method: "POST", arquivo: arquivoXlsx, params: { exercicio }
+    method: "POST", arquivo: arquivoXlsx, params: { exercicio, arquivo: arquivoXlsx.name }
   }));
   if (!r) return;
   document.getElementById("previa").innerHTML = `<div class="alert-box alert-success">Orçamento importado:

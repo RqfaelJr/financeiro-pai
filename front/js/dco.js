@@ -76,7 +76,7 @@ function renderDco(d) {
         <small>Barra: realizado · lilás: comprometido · traço: ritmo do mês</small></div>
         ${d.categorias.map(c => bullet(c, Number(d.ritmoLinear))).join("") || "<p class='page-subtitle'>Nenhuma despesa orçada ou realizada no mês.</p>"}</div>
       <div class="card dco-col-5"><div class="card-header"><h3 class="card-title">Orçado × realizado por categoria</h3></div>
-        <div class="dco-grafico"><canvas id="gOrcado"></canvas></div></div>
+        <div class="dco-grafico" style="height:${Math.max(290, d.categorias.length * 34 + 70)}px"><canvas id="gOrcado"></canvas></div></div>
     </div>
 
     <div class="dco-faixa">
@@ -161,13 +161,18 @@ function graficosDco(d) {
   Object.values(graficos).forEach(g => g.destroy());
   const reais = { callback: v => `R$ ${Number(v).toLocaleString("pt-BR")}` };
   const dica = ctx => `${ctx.dataset.label || ctx.label}: ${formatMoney(ctx.parsed.y ?? ctx.parsed)}`;
+  // Barras horizontais: nome da categoria legível no eixo Y (abreviado), valor no X
+  const curto = t => t.length > 30 ? t.slice(0, 29) + "…" : t;
   graficos.orcado = new Chart(document.getElementById("gOrcado"), {
     type: "bar",
-    data: { labels: d.categorias.map(c => c.titulo), datasets: [
+    data: { labels: d.categorias.map(c => curto(c.titulo)), datasets: [
       { label: "Orçado", data: d.categorias.map(c => Number(c.orcado)), backgroundColor: "#CBD5E1", borderRadius: 6 },
       { label: "Realizado", data: d.categorias.map(c => Number(c.realizado)), backgroundColor: "#1E3A8A", borderRadius: 6 }] },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { tooltip: { callbacks: { label: dica } } },
-      scales: { y: { beginAtZero: true, ticks: reais }, x: { ticks: { font: { size: 10 } } } } }
+    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      datasets: { bar: { barPercentage: 0.85, categoryPercentage: 0.8 } },
+      plugins: { tooltip: { callbacks: { title: itens => d.categorias[itens[0].dataIndex].titulo,
+        label: ctx => `${ctx.dataset.label}: ${formatMoney(ctx.parsed.x)}` } } },
+      scales: { x: { beginAtZero: true, ticks: reais }, y: { ticks: { font: { size: 11 } } } } }
   });
   graficos.ytd = new Chart(document.getElementById("gYtd"), {
     type: "line",

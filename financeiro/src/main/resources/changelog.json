@@ -2,6 +2,18 @@
   {
     "versao": "1.0.0-mvp",
     "data": "2026-12-26",
+    "titulo": "Carga v5, histórico de importações e ajustes de leitura",
+    "itens": [
+      "Compatível com MGS v1.10, PCF v1.3, POA v1.3 e PCS v1.8 (pacote de carga v5)",
+      "Histórico de importações / cargas na tela Importação / Exportação: formato, escopo, arquivo, data e resumo (append-only)",
+      "DCO: orçado × realizado em barras horizontais, com nomes legíveis",
+      "Previsto × Realizado: desvio em vermelho quando desfavorável e verde quando favorável",
+      "Fechamento: botão Avançar visivelmente desabilitado enquanto houver validação pendente"
+    ]
+  },
+  {
+    "versao": "1.0.0-mvp",
+    "data": "2026-12-26",
     "titulo": "DCO: semáforo das fixas e gráficos offline",
     "itens": [
       "Despesa fixa até o orçado (≤ 100%) fica verde; vermelho só quando passa do orçado",

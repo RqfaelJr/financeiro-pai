@@ -1040,6 +1040,12 @@ th .ajuda::after { left: auto; right: 0; transform: none; }
 .dco-ddr { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 13px; }
 .dco-ddr > div { display: flex; justify-content: space-between; }
 @media (max-width: 900px) { .dco-faixa { grid-template-columns: 1fr; } }
+/* Botão desabilitado (ex.: Avançar do fechamento com validação pendente) */
+.btn:disabled, .btn[disabled] { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.6); box-shadow: none; pointer-events: auto; }
+.btn:disabled:hover { filter: grayscale(0.6); }
+/* Previsto × Realizado */
+.desvio-desfavoravel { color: #b91c1c; font-weight: 700; }
+.desvio-favoravel { color: #047857; font-weight: 700; }
 /* Sobre o Sistema */
 .sobre-link { display: inline-block; margin-top: 8px; color: var(--brand-primary); cursor: pointer; font-weight: 600; }
 .sobre-versoes { width: 100%; }

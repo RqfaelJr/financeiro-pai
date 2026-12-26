@@ -86,7 +86,7 @@ async function modalFechamento(mes) {
         ? (alertasPendentes ? "Os alertas não impedem o fechamento, mas confira antes de seguir." : "Tudo certo para a conciliação.")
         : "Corrija os itens marcados com ✗ antes de fechar o mês (estorno ou lançamento em falta)."}</p>`,
     rodape: `<button type="button" class="btn" onclick="fecharModal()">Cancelar</button>
-      <button type="button" class="btn btn-primary" ${v.podeFechar ? "" : "disabled"} onclick="etapaConciliacao('${mes}')">Avançar</button>`
+      <button type="button" class="btn btn-primary" ${v.podeFechar ? "" : "disabled title=\"Corrija as validações marcadas com ✗ para avançar\""} onclick="etapaConciliacao('${mes}')">Avançar</button>`
   });
 }
 

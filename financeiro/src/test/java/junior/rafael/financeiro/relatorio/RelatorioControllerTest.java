@@ -74,7 +74,7 @@ class RelatorioControllerTest {
                 .andExpect(jsonPath("$.nome").value("SCF - Sistema de Controle Familiar"))
                 .andExpect(jsonPath("$.versao").value("1.0.0-mvp"))
                 .andExpect(jsonPath("$.exercicio").value(2027))
-                .andExpect(jsonPath("$.compatibilidade.manualRegras").value("v1.9"))
+                .andExpect(jsonPath("$.compatibilidade.manualRegras").value("v1.10"))
                 .andExpect(jsonPath("$.compatibilidade.pcasp").value("v1.3"))
                 .andExpect(jsonPath("$.compatibilidade.orcamento").value("v1.3"))
                 .andExpect(jsonPath("$.compatibilidade.planilha").value("v1.8"))
