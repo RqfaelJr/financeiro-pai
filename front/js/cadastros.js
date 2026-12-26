@@ -36,7 +36,9 @@ async function render() {
 function renderContas() {
   document.getElementById("conteudo").innerHTML = `
     <div class="card">
-      <div class="card-header"><h3 class="card-title">Plano de Contas (${contas.length})</h3>
+      <div class="card-header"><h3 class="card-title">Plano de Contas (${contas.length}) ${ajuda(
+        "Editar: conta sem lançamento libera tudo (inclusive código, classe e natureza); com lançamento, só título e atributos. "
+        + "Inativar: tira a conta das telas de lançamento sem apagar o histórico (Reativar desfaz). Nenhuma conta é excluída.")}</h3>
         <button type="button" class="btn btn-sm btn-primary" onclick="modalConta()">+ Nova conta analítica</button></div>
       <p class="page-subtitle" style="margin-bottom:12px">Contas sintéticas são criadas automaticamente a partir do código.
         Saldo inicial vale para 01/01/2027 e gera o lançamento de abertura do titular.</p>
@@ -47,13 +49,22 @@ function renderContas() {
     </div>`;
 }
 
+/** Ajuda das contas que mais geram dúvida no dia a dia. */
+const AJUDA_CONTA = {
+  "2.1.2.01": "Cartão Ourocard: a despesa entra pela data da compra (competência) contra esta conta; o pagamento da fatura só "
+    + "baixa o passivo (D 2.1.2.01 / C banco) e não duplica o gasto.",
+  "1.1.3.01": "Folha de Pagamento a Liquidar: precisa fechar o mês em R$ 0,00. Se sobrar valor, falta lançar algum desconto "
+    + "da folha ou o líquido recebido no banco.",
+  "2.3.1.01": "Patrimônio Líquido de abertura (01/01/2027): diferença entre bens e dívidas no início. Mantém Ativo = Passivo + PL."
+};
+
 function linhaConta(c) {
   const nivel = c.codigo.split(".").length;
   const analitica = c.tipo === "ANALITICA";
   const patrimonial = c.codigo.startsWith("1.") || c.codigo.startsWith("2.1.") || c.codigo.startsWith("2.2.");
   return `<tr class="${c.status === "INATIVA" ? "linha-inativa" : ""}">
     <td class="nivel-${nivel}">${escapeHtml(c.codigo)}</td>
-    <td class="nivel-${nivel}">${escapeHtml(c.titulo)}${c.gastoVariavel ? ` <span class="badge badge-warning" title="Consome o teto da Norma 3">variável</span>` : ""}</td>
+    <td class="nivel-${nivel}">${escapeHtml(c.titulo)}${AJUDA_CONTA[c.codigo] ? " " + ajuda(AJUDA_CONTA[c.codigo]) : ""}${c.gastoVariavel ? ` <span class="badge badge-warning" title="Consome o teto da Norma 3">variável</span>` : ""}</td>
     <td>${c.tipo === "SINTETICA" ? "Sintética" : "Analítica"}</td>
     <td>${c.natureza === "DEVEDORA" ? "Devedora" : "Credora"}</td>
     <td>${analitica ? c.classificacaoDfc : ""}</td>

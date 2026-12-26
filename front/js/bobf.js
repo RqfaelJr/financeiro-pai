@@ -43,14 +43,14 @@ async function renderBo(saida) {
     <h4>Quadro I — Receitas orçamentárias</h4>
     <div class="table-wrap"><table>
       <thead><tr><th>Ref.</th><th>Especificação</th><th>Conta</th><th class="num">Previsão inicial</th><th class="num">Previsão atualizada</th>
-        <th class="num">Realizada</th><th class="num">Saldo a realizar</th></tr></thead>
+        <th class="num">Realizada</th><th class="num">Saldo a realizar ${ajuda("Previsão atualizada − realizada. Negativo (−) = arrecadou mais que o previsto (excesso de arrecadação).")}</th></tr></thead>
       <tbody>${d.receitas.map(l => linhaHierarquica(l, rec)).join("")}</tbody>
       <tfoot>${[d.totalReceitas, d.deficit, d.totalGeralReceitas].map(l => linhaHierarquica(l, rec, true)).join("")}</tfoot>
     </table></div>
     <h4 style="margin-top:16px">Quadro II — Despesas orçamentárias</h4>
     <div class="table-wrap"><table>
       <thead><tr><th>Ref.</th><th>Especificação</th><th>Conta</th><th class="num">Dotação inicial</th><th class="num">Dotação atualizada</th>
-        <th class="num">Empenhada</th><th class="num">Liquidada</th><th class="num">Paga</th><th class="num">Saldo da dotação</th></tr></thead>
+        <th class="num">Empenhada</th><th class="num">Liquidada</th><th class="num">Paga</th><th class="num">Saldo da dotação ${ajuda("Dotação atualizada − paga. Positivo (+) = margem livre; negativo (−) = estouro do orçamento.")}</th></tr></thead>
       <tbody>${d.despesas.map(l => linhaHierarquica(l, desp)).join("")}</tbody>
       <tfoot>${[d.totalDespesas, d.superavit, d.totalGeralDespesas].map(l => linhaHierarquica(l, desp, true)).join("")}</tfoot>
     </table></div>
@@ -119,7 +119,9 @@ async function renderDfc(saida) {
   const ind = d.indicadores;
   const cobertura = ind.coberturaDivida === null ? "—" : Number(ind.coberturaDivida).toFixed(2).replace(".", ",");
   saida.innerHTML = `<div class="card">
-    <div class="card-header"><h3 class="card-title">Demonstração dos Fluxos de Caixa — ${rotuloPeriodoDre(d)} — ${params.titularidade}</h3>
+    <div class="card-header"><h3 class="card-title">Demonstração dos Fluxos de Caixa — ${rotuloPeriodoDre(d)} — ${params.titularidade} ${ajuda(
+      "Operacional: salários, despesas do dia a dia, pensões, utilidades e juros das dívidas. Investimento: aplicações, "
+      + "previdência e compra/venda de bens. Financiamento: empréstimos recebidos e amortização das dívidas (parcelas e Avalanche).")}</h3>
       ${selo(d.conciliado, "CONCILIADO ✓", "DIVERGÊNCIA CONTÁBIL ✗")}</div>
     <p class="page-subtitle" style="margin-bottom:12px">${formatDateBR(d.inicio)} a ${formatDateBR(d.fim)}
       (anterior: ${formatDateBR(d.inicioAnterior)} a ${formatDateBR(d.fimAnterior)}). Caixa = contas 1.1.1.x, sem o VA;

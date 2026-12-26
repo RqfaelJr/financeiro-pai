@@ -1,6 +1,18 @@
 [
   {
     "versao": "1.0.0-mvp",
+    "data": "2026-12-26",
+    "titulo": "DCO nativo, ajuda rápida e ajustes",
+    "itens": [
+      "Aba DCO (Orçamento): KPIs, alertas com semáforo, execução por categoria, orçado × realizado, tendência YTD, DDR e maiores lançamentos",
+      "Conciliação rápida dos lançamentos com o extrato (DCO), respeitando a trava do mês fechado",
+      "Ícones de ajuda \"?\" nas telas (BO, DFC, BP, Plano de Contas, Orçamento, Lançamentos, CIM e Fechamento)",
+      "Impressão do BP sem cortes (Ativo e Passivo empilhados)",
+      "Grupos sintéticos antigos com rótulo genérico passam a usar o título oficial do PCF (ex.: 1.1.3 Contas Transitórias Operacionais)"
+    ]
+  },
+  {
+    "versao": "1.0.0-mvp",
     "data": "2026-12-23",
     "titulo": "Integração CIM, Plano de Contas sem exclusão e MGS v1.9",
     "itens": [

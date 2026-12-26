@@ -59,7 +59,9 @@
     /* CIM do FCCP (MGS v1.9, 4.4.1): só o PIX entra no SCF; conferências e log, sem apagar nada. */
     main.insertAdjacentHTML("beforeend", `
       <div class="card">
-        <div class="card-header"><h3 class="card-title">CIM — Controle da Marisa (FCCP)</h3></div>
+        <div class="card-header"><h3 class="card-title">CIM — Controle da Marisa (FCCP) ${ajuda(
+          "Formato: UTF-8 sem BOM, separador ;, ponto decimal (0.00), 16 colunas. Só o PIX transferido entra no SCF; o "
+          + "controle da Mari (saldos, cota e despesas pessoais) continua no FCCP e não altera o orçamento da casa.")}</h3></div>
         <p class="page-subtitle" style="margin-bottom:12px">Arquivo <code>export_controle_mari_2027.csv</code> (UTF-8 sem BOM,
           separador ;, ponto decimal, 16 colunas). Só o <strong>PIX efetivamente transferido</strong> vira lançamento
           (4.1.1.02 contra 1.1.1.01, titular Marisa), e só quando o mês ainda não tem esse PIX no banco. Saldos e repasse

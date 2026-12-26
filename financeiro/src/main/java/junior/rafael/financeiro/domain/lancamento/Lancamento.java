@@ -7,6 +7,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,6 +46,9 @@ public class Lancamento {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "estorno_de_id")
     private Lancamento estornoDe;
+
+    /** Conferido com o extrato (Norma 5, revisão semanal); nulo = pendente de conciliação. Não muda o contábil. */
+    private LocalDateTime conciliadoEm;
 
     /** O estorno deste lançamento, se houver (no máximo um). */
     @OneToMany(mappedBy = "estornoDe")

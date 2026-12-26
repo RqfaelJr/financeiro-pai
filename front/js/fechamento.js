@@ -20,7 +20,9 @@ async function renderFechamento(saida) {
   const proximo = ultimo ? mesSeguinte(ultimo) : PRIMEIRO_MES;
   saida.innerHTML = `
     <div class="card">
-      <div class="card-header"><h3 class="card-title">Fechamento mensal</h3></div>
+      <div class="card-header"><h3 class="card-title">Fechamento mensal ${ajuda(
+        "A transitória 1.1.3.01 (Folha de Pagamento a Liquidar) precisa terminar o mês em R$ 0,00. Se sobrar valor, falta "
+        + "conciliar algum desconto da folha ou recebimento.")}</h3></div>
       <p class="page-subtitle" style="margin-bottom:12px">Mês fechado não aceita lançar, editar nem excluir. Corrija por
         <strong>estorno</strong> num mês aberto (botão Estornar na tela de Lançamentos) ou reabra o último mês fechado
         com justificativa. O fechamento passa por pré-validação (transitória 1.1.3.01 zerada e demonstrativos equilibrados),
