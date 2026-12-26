@@ -118,6 +118,9 @@ class DcoTest {
         assertThat(categoria(categorias, "3.2.2.03").semaforo()).isEqualTo("VERMELHO"); // 95% > 90%
         assertThat(categoria(categorias, "3.1.2.01").semaforo()).isEqualTo("VERDE"); // 33,3%
         assertThat(categoria(categorias, "2.1.1.01").comprometido()).isEqualByComparingTo("500.00");
+        // Fixa até o orçado cumpre a meta: a parcela em 100% (comprometida) fica verde
+        assertThat(categoria(categorias, "2.1.1.01").execucao()).isEqualByComparingTo("100.0");
+        assertThat(categoria(categorias, "2.1.1.01").semaforo()).isEqualTo("VERDE");
 
         DcoResponse variaveis = dcoService.painel(MAR, null, "VARIAVEIS");
         assertThat(variaveis.categorias()).extracting(Categoria::codigoConta).containsExactly("3.2.2.03");
@@ -130,6 +133,9 @@ class DcoTest {
         assertThat(DcoService.semaforo(new BigDecimal("60"), new BigDecimal("40"), "Variável")[0]).isEqualTo("AMARELO");
         assertThat(DcoService.semaforo(new BigDecimal("60"), new BigDecimal("40"), "Fixa")[0]).isEqualTo("VERDE");
         assertThat(DcoService.semaforo(new BigDecimal("101"), new BigDecimal("40"), "Fixa")[1]).isEqualTo("Estourada");
+        assertThat(DcoService.semaforo(new BigDecimal("100"), new BigDecimal("40"), "Fixa")[0]).isEqualTo("VERDE");
+        assertThat(DcoService.semaforo(new BigDecimal("95"), new BigDecimal("40"), "Fixa")[0]).isEqualTo("VERDE");
+        assertThat(DcoService.semaforo(new BigDecimal("95"), new BigDecimal("40"), "Variável")[0]).isEqualTo("VERMELHO");
     }
 
     @Test
