@@ -42,7 +42,7 @@ async function renderPrevistoRealizado(saida) {
     <div class="card-header"><h3 class="card-title">Previsto × Realizado — ${MESES_DRE[mes - 1]}/${ano} — ${titularidade}</h3></div>
     <p class="page-subtitle" style="margin-bottom:12px">Por conta, com as regras do BO: parcela cheia (juros + amortização) na conta
       do contrato; abertura, ajustes de contrato e VA fora. Desvio = realizado − previsto (em vermelho quando desfavorável:
-      receita abaixo ou gasto acima do previsto).${temCapital ? " Captações e resgates ficam em Entrada de capital, fora do desvio." : ""}</p>
+      receita abaixo ou gasto acima do previsto) e em verde quando favorável.${temCapital ? " Captações e resgates ficam em Entrada de capital, fora do desvio." : ""}</p>
     <div class="table-wrap"><table>
       <thead>
         <tr><th rowspan="2">Ref.</th><th rowspan="2">Descrição</th><th rowspan="2">Conta</th>
@@ -56,16 +56,16 @@ async function renderPrevistoRealizado(saida) {
 }
 
 function linhaPr(ref, codigo, titulo, c, receita, temCapital, total) {
-  // Receita: desvio negativo é desfavorável; despesa, dívida e investimento: positivo
-  const cor = v => (receita ? v < 0 : v > 0) ? ` style="color:var(--danger-text)"` : "";
+  // Receita: desvio negativo é desfavorável; despesa, dívida e investimento: positivo. Favorável em verde, zero sem cor
+  const cor = v => v === 0 ? "" : (receita ? v < 0 : v > 0) ? ` class="num desvio-desfavoravel"` : ` class="num desvio-favoravel"`;
   const desvioMes = centavos(c.mes.realizado - c.mes.previsto);
   const desvioAcum = centavos(c.acumulado.realizado - c.acumulado.previsto);
   return `<tr class="${total ? "row-total" : ""}">
     <td class="nivel-2">${ref}</td><td class="nivel-2">${escapeHtml(titulo)}</td><td><small>${escapeHtml(codigo)}</small></td>
     <td class="num">${formatMoney(c.mes.previsto)}</td><td class="num">${formatMoney(c.mes.realizado)}</td>
-    <td class="num"${cor(desvioMes)}>${formatMoney(desvioMes)}</td>
+    <td${cor(desvioMes) || ` class="num"`}>${formatMoney(desvioMes)}</td>
     <td class="num">${formatMoney(c.acumulado.previsto)}</td><td class="num">${formatMoney(c.acumulado.realizado)}</td>
-    <td class="num"${cor(desvioAcum)}>${formatMoney(desvioAcum)}</td>
+    <td${cor(desvioAcum) || ` class="num"`}>${formatMoney(desvioAcum)}</td>
     ${temCapital ? `<td class="num">${formatMoney(c.acumulado.capital)}</td>` : ""}</tr>`;
 }
 

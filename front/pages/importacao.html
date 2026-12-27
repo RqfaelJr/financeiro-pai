@@ -12,6 +12,7 @@
   <script>
     const main = montarLayout("importacao", "Importação / Exportação");
     let pacote = null;
+    let nomePacote = null;
 
     main.innerHTML = `
       <div class="page-header">
@@ -56,6 +57,30 @@
         <div id="linksExportacao"></div>
       </div>`;
 
+    /* Histórico de Importações / Cargas: append-only, do mais recente (GET /importacao/historico). */
+    main.insertAdjacentHTML("beforeend", `
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">Histórico de importações / cargas ${ajuda(
+          "Cada importação efetiva fica registrada (a prévia não). JSON = pacote completo da carga; CSV/XLSX = importação "
+          + "pontual de um módulo. Registro só cresce: nada é apagado, nem as importações recusadas.")}</h3></div>
+        <div id="historicoImportacoes"></div>
+      </div>`);
+
+    async function listarHistorico() {
+      const h = await tentar(() => api("/importacao/historico"));
+      if (!h) return;
+      document.getElementById("historicoImportacoes").innerHTML = h.length ? `<div class="table-wrap"><table>
+        <thead><tr><th>Formato</th><th>Escopo / módulos</th><th>Arquivo</th><th>Data/hora</th><th>Resumo / status</th></tr></thead>
+        <tbody>${h.map(r => `<tr>
+          <td><span class="badge ${r.formato === "JSON" ? "badge-info" : ""}">${r.formato}</span></td>
+          <td>${escapeHtml(r.escopo)}</td><td><small>${escapeHtml(r.nomeArquivo || "—")}</small></td>
+          <td>${formatDateBR(r.registradoEm)} ${r.registradoEm.slice(11, 16)}</td>
+          <td><span class="badge ${r.status === "CONCLUIDA" ? "badge-success" : "badge-danger"}">${r.status === "CONCLUIDA" ? "Concluída" : "Recusada"}</span>
+            <small>${escapeHtml(r.resumo)}</small></td></tr>`).join("")}</tbody></table></div>`
+        : "<small>Nenhuma importação registrada ainda.</small>";
+    }
+    listarHistorico();
+
     /* CIM do FCCP (MGS v1.9, 4.4.1): só o PIX entra no SCF; conferências e log, sem apagar nada. */
     main.insertAdjacentHTML("beforeend", `
       <div class="card">
@@ -86,7 +111,8 @@
     }
 
     async function enviarCim(simular) {
-      const r = await tentar(() => api("/importacao/cim", { method: "POST", arquivo: csvCim, params: { simular } }));
+      const r = await tentar(() => api("/importacao/cim", { method: "POST", arquivo: csvCim, params: { simular, arquivo: csvCim.name } }));
+      if (!simular) listarHistorico();
       if (!r) return;
       document.getElementById("resultadoCim").innerHTML = `<p><strong>${simular ? "Prévia (nada foi gravado)" : "Importado"}</strong></p>
         <div class="table-wrap"><table><thead><tr><th>Mês</th><th>Versão</th><th>Situação</th><th class="num">Repasse previsto</th>
@@ -187,7 +213,9 @@
       const arquivo = document.getElementById("arquivoCsv").files[0];
       if (!arquivo) return toast("Escolha o arquivo CSV.", "erro");
       const csv = await arquivo.text();
-      const r = await tentar(() => api(`/importacao/${document.getElementById("tipoCsv").value}`, { method: "POST", csv }));
+      const r = await tentar(() => api(`/importacao/${document.getElementById("tipoCsv").value}`,
+        { method: "POST", csv, params: { arquivo: arquivo.name } }));
+      listarHistorico();
       if (!r) return;
       document.getElementById("resultado").innerHTML = `
         <div class="alert-box alert-success">CSV importado: ${r.contasCriadas} contas, ${r.contratosCriados} contratos e
@@ -197,7 +225,8 @@
 
     document.getElementById("btnPrevia").addEventListener("click", async () => {
       const arquivo = document.getElementById("arquivo").files[0];
-      if (!arquivo) return toast("Escolha o arquivo JSON do protótipo.", "erro");
+      if (!arquivo) return toast("Escolha o arquivo JSON do pacote.", "erro");
+      nomePacote = arquivo.name;
       try {
         pacote = JSON.parse(await arquivo.text());
       } catch (e) {
@@ -248,7 +277,9 @@
       document.querySelectorAll(".conta-contrato").forEach(sel => {
         pacote.inventarioPassivos[Number(sel.dataset.indice)].codigoConta = sel.value;
       });
-      const r = await tentar(() => api("/importacao/pacote-carga-inicial", { method: "POST", body: pacote }));
+      const r = await tentar(() => api("/importacao/pacote-carga-inicial",
+        { method: "POST", body: pacote, params: { arquivo: nomePacote } }));
+      listarHistorico();
       if (!r) return;
       document.getElementById("resultado").innerHTML = `
         <div class="alert-box alert-success">Carga concluída: ${r.contasCriadas} contas, ${r.contratosCriados} contratos e
