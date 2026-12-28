@@ -33,10 +33,17 @@ if ! docker compose up -d --build; then
 fi
 
 # Espera o backend responder antes de abrir o navegador
+respondeu=false
 for _ in $(seq 1 60); do
-    curl -s -o /dev/null http://localhost:8080/api/v1 && break
+    if curl -s -o /dev/null http://localhost:8080/api/v1; then respondeu=true; break; fi
     sleep 2
 done
+if [ "$respondeu" != true ]; then
+    echo "O sistema não respondeu. Últimas mensagens do backend:"
+    docker compose logs --tail 30 backend
+    read -r -p "Tecle Enter para fechar."
+    exit 1
+fi
 
 open http://localhost
 echo "Sistema aberto no navegador. Pode fechar esta janela."
