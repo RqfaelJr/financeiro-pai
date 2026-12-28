@@ -24,8 +24,9 @@ if ! docker info >/dev/null 2>&1; then
     fi
 fi
 
+# --build: depois de um git pull as imagens são refeitas; sem mudança no código o cache deixa isso rápido
 echo "Iniciando o sistema..."
-if ! docker compose up -d; then
+if ! docker compose up -d --build; then
     echo "Não foi possível iniciar o sistema."
     read -r -p "Tecle Enter para fechar."
     exit 1

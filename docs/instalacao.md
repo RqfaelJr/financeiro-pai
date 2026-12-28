@@ -41,12 +41,8 @@ chamadas do próprio computador). Ele só liga quando alguém abre o atalho; nã
 
 ## Atualizar o sistema
 
-No Terminal, na pasta do projeto:
-
-```
-git pull
-docker compose up -d --build
-```
+No Terminal, na pasta do projeto, rode `git pull` e depois abra pelo atalho: ele refaz as imagens com o código novo.
+Se o navegador ainda mostrar a versão anterior, recarregue com **⌘ Command + Shift + R**.
 
 Os dados ficam no volume `postgres_data` do Docker e não são afetados pela atualização. Faça um backup antes, por
 garantia.
@@ -72,3 +68,18 @@ docker compose start backend
 O `pg_restore` roda num container avulso com a imagem do backend, porque o backup sai do `pg_dump` 17 e o banco é
 Postgres 15. O erro `unrecognized configuration parameter "transaction_timeout"` pode ser ignorado (é um ajuste do
 Postgres 17 que o 15 não conhece). As tabelas que forem mais novas que o backup são criadas quando o backend sobe.
+
+## Problemas
+
+**Abre uma versão antiga do sistema** ou o atalho acusa `container name ... is already in use`: há containers de uma
+instalação anterior (outra pasta) com os mesmos nomes. Para ver de qual pasta cada um veio:
+
+```
+docker ps -a --format '{{.Names}}  {{.Label "com.docker.compose.project.working_dir"}}'
+```
+
+Na pasta certa, apague os containers (o banco fica no volume e não é apagado) e abra de novo pelo atalho:
+
+```
+docker rm -f financeiro_pai sistema-financeiro-backend sistema-financeiro-frontend
+```
