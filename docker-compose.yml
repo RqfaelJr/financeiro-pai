@@ -11,6 +11,12 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # O backend só sobe com o banco aceitando conexões; sem isso, na primeira subida ele cai antes do Postgres ficar pronto
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sistema_financeiro"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
 
   backend:
     build: ./financeiro
@@ -18,7 +24,8 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/sistema_financeiro
       SPRING_DATASOURCE_USERNAME: postgres
