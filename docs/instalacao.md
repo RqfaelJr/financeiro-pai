@@ -41,8 +41,9 @@ chamadas do próprio computador). Ele só liga quando alguém abre o atalho; nã
 
 ## Atualizar o sistema
 
-No Terminal, na pasta do projeto, rode `git pull` e depois abra pelo atalho: ele refaz as imagens com o código novo.
-Se o navegador ainda mostrar a versão anterior, recarregue com **⌘ Command + Shift + R**.
+É automático: toda vez que abre, o atalho busca a versão nova no GitHub (`git pull`) e refaz as imagens com ela. Sem
+internet, ele avisa e abre a versão que já está no computador. Se o navegador ainda mostrar a versão anterior,
+recarregue com **⌘ Command + Shift + R**.
 
 Os dados ficam no volume `postgres_data` do Docker e não são afetados pela atualização. Faça um backup antes, por
 garantia.
