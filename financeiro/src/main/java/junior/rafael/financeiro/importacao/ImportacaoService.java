@@ -35,6 +35,7 @@ import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -100,6 +101,7 @@ public class ImportacaoService {
         validarContratosContraPassivo(plano, inventario);
         validarChavesETitulares(plano, inventario, lancamentos);
 
+        importarSinteticas(pacote);
         int contasCriadas = importarContas(plano);
         importarAberturas(plano);
         List<ContratoPrevia> contratos = new ArrayList<>();
@@ -166,6 +168,19 @@ public class ImportacaoService {
             throw new RegraContabilException("CONTRATOS_DIVERGENTES_DO_PASSIVO",
                     "Soma dos contratos (" + contratos + ") difere do passivo exigível do plano de contas (" + exigivel + ")");
         }
+    }
+
+    /**
+     * Sintéticas do pacote (níveis 1 a 3) entram com o título que vieram, pais antes dos filhos; as que faltarem no
+     * pacote são criadas pelo sistema com o título do PCF ({@code TitulosSinteticas}).
+     */
+    private void importarSinteticas(PacoteCargaInicial pacote) {
+        Objects.requireNonNullElse(pacote.planoContas(), List.<ContaImportada>of()).stream()
+                .filter(c -> c.codigo() != null && !c.codigo().isBlank() && "1234".indexOf(c.codigo().trim().charAt(0)) >= 0)
+                .filter(c -> c.codigo().trim().split("\\.").length < 4)
+                .filter(c -> c.titulo() != null && !c.titulo().isBlank())
+                .sorted(Comparator.comparing(c -> c.codigo().trim()))
+                .forEach(c -> contaService.tituloDaSintetica(c.codigo().trim(), c.titulo().trim()));
     }
 
     private int importarContas(List<ContaImportada> plano) {
@@ -289,7 +304,7 @@ public class ImportacaoService {
     private static List<ContaImportada> contasDasClasses1a4(PacoteCargaInicial pacote) {
         return Objects.requireNonNullElse(pacote.planoContas(), List.<ContaImportada>of()).stream()
                 .filter(c -> c.codigo() != null && "1234".indexOf(c.codigo().charAt(0)) >= 0)
-                .filter(c -> c.codigo().split("\\.").length == 4) // sintéticas são geradas pelo sistema
+                .filter(c -> c.codigo().split("\\.").length == 4) // sintéticas entram por importarSinteticas
                 .toList();
     }
 

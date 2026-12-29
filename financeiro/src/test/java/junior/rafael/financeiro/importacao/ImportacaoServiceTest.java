@@ -2,17 +2,22 @@ package junior.rafael.financeiro.importacao;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import junior.rafael.financeiro.IntegrationTest;
+import junior.rafael.financeiro.domain.conta.ClassificacaoDfc;
+import junior.rafael.financeiro.domain.conta.TipoConta;
+import junior.rafael.financeiro.domain.conta.TitulosSinteticas;
 import junior.rafael.financeiro.domain.contrato.ContratoPassivo;
 import junior.rafael.financeiro.domain.lancamento.Lancamento;
 import junior.rafael.financeiro.domain.lancamento.Natureza;
 import junior.rafael.financeiro.domain.lancamento.Partida;
 import junior.rafael.financeiro.domain.lancamento.Titularidade;
 import junior.rafael.financeiro.exception.RegraContabilException;
+import junior.rafael.financeiro.importacao.PacoteCargaInicial.ContaImportada;
 import junior.rafael.financeiro.importacao.PacoteCargaInicial.ContratoImportado;
 import junior.rafael.financeiro.importacao.PacoteCargaInicial.LancamentoImportado;
 import junior.rafael.financeiro.repository.ContaRepository;
 import junior.rafael.financeiro.repository.ContratoPassivoRepository;
 import junior.rafael.financeiro.repository.LancamentoRepository;
+import junior.rafael.financeiro.request.ContaRequest;
 import junior.rafael.financeiro.service.AberturaService;
 import junior.rafael.financeiro.service.ContaService;
 import junior.rafael.financeiro.service.ContratoService;
@@ -311,6 +316,37 @@ class ImportacaoServiceTest {
 
         assertThat(contratoRepository.findAll()).filteredOn(ContratoPassivo::isDescontoEmFolha)
                 .extracting(ContratoPassivo::getIdExterno).containsExactlyInAnyOrder("DIV-01", "DIV-04");
+    }
+
+    @Test
+    void sinteticasDoPacoteDaoTituloAosGrupos() {
+        contaService.criar(new ContaRequest("3.8.1.01", "Conta já existente", ClassificacaoDfc.OPERACIONAL, null, null));
+        contaService.criar(new ContaRequest("3.1.1.01", "Aluguel e Condomínio", ClassificacaoDfc.OPERACIONAL, null, null));
+        contaRepository.findByCodigo("3.1").orElseThrow().setTitulo("Casa");
+        List<ContaImportada> plano = List.of(
+                new ContaImportada("3.9.1.01", "Conta nova", "COMUM", "OPERACIONAL", "CAIXA", BigDecimal.ZERO),
+                new ContaImportada("3.9.1", "Subgrupo do pacote", null, null, null, null),
+                new ContaImportada("3.9", "Grupo do pacote", null, null, null, null),
+                new ContaImportada("3.8", "Título do pacote", null, null, null, null),
+                new ContaImportada("3.1", "Habitação, Utilidades e Comunicações", null, null, null, null));
+
+        importacaoService.importar(new PacoteCargaInicial(null, plano, null, null), false);
+
+        assertThat(contaRepository.findByCodigo("3.9").orElseThrow().getTitulo()).isEqualTo("Grupo do pacote");
+        assertThat(contaRepository.findByCodigo("3.9.1").orElseThrow().getTitulo()).isEqualTo("Subgrupo do pacote");
+        assertThat(contaRepository.findByCodigo("3.9.1").orElseThrow().getTipo()).isEqualTo(TipoConta.SINTETICA);
+        assertThat(contaRepository.findByCodigo("3.9.1.01").orElseThrow().getPai().getCodigo()).isEqualTo("3.9.1");
+        // "Grupo 3.8" genérico é trocado; título editado à mão fica
+        assertThat(contaRepository.findByCodigo("3.8").orElseThrow().getTitulo()).isEqualTo("Título do pacote");
+        assertThat(contaRepository.findByCodigo("3.1").orElseThrow().getTitulo()).isEqualTo("Casa");
+    }
+
+    @Test
+    void sinteticasNovasDoPcfTemTituloOficial() {
+        assertThat(TitulosSinteticas.de("2.1.5")).isEqualTo("Fornecedores e Contas a Pagar");
+        assertThat(TitulosSinteticas.de("3.7")).isEqualTo("Educação e Desenvolvimento");
+        assertThat(TitulosSinteticas.de("3.7.1")).isEqualTo("Educação Escolar");
+        assertThat(TitulosSinteticas.de("3.7.2")).isEqualTo("Desenvolvimento Profissional");
     }
 
     private PacoteCargaInicial pacote() throws IOException {

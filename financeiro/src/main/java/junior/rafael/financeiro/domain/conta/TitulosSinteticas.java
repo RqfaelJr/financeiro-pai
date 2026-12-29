@@ -2,7 +2,7 @@ package junior.rafael.financeiro.domain.conta;
 
 import java.util.Map;
 
-/** Títulos das contas sintéticas do Plano de Contas Familiar (Anexo I, A1.1 e notas explicativas). */
+/** Títulos das contas sintéticas do Plano de Contas Familiar (Anexo I, A1.1 e notas explicativas; PCF v1.6). */
 public final class TitulosSinteticas {
 
     private static final Map<String, String> TITULOS = Map.ofEntries(
@@ -22,6 +22,7 @@ public final class TitulosSinteticas {
             Map.entry("2.1.2", "Cartões de Crédito a Pagar"),
             Map.entry("2.1.3", "Passivos em Atraso / Negociação"),
             Map.entry("2.1.4", "Depósitos e Valores de Terceiros a Restituir"),
+            Map.entry("2.1.5", "Fornecedores e Contas a Pagar"),
             Map.entry("2.2", "Passivo Não Circulante"),
             Map.entry("2.2.1", "Empréstimos e Renegociações Longo Prazo"),
             Map.entry("2.3", "Patrimônio Líquido"),
@@ -47,6 +48,9 @@ public final class TitulosSinteticas {
             Map.entry("3.6", "Despesas Pessoais, Lazer e Encargos"),
             Map.entry("3.6.1", "Despesas Pessoais e Lazer"),
             Map.entry("3.6.2", "Juros e Encargos"),
+            Map.entry("3.7", "Educação e Desenvolvimento"),
+            Map.entry("3.7.1", "Educação Escolar"),
+            Map.entry("3.7.2", "Desenvolvimento Profissional"),
             Map.entry("4", "VARIAÇÕES PATRIMONIAIS AUMENTATIVAS"),
             Map.entry("4.1", "Remuneração Ordinária"),
             Map.entry("4.1.1", "Salários ou Rendas"),
