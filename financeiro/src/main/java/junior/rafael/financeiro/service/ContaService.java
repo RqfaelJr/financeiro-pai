@@ -65,6 +65,19 @@ public class ContaService {
         return contaRepository.save(conta);
     }
 
+    /**
+     * Garante a sintética com o título informado (ex.: o do pacote de carga). Se ela já existe, o título só troca
+     * enquanto for o rótulo genérico "Grupo X": título editado à mão não é tocado.
+     */
+    @Transactional
+    public void tituloDaSintetica(String codigo, String titulo) {
+        contaRepository.findByCodigo(codigo).ifPresentOrElse(conta -> {
+            if (conta.getTipo() == TipoConta.SINTETICA && conta.getTitulo().equals("Grupo " + codigo)) {
+                conta.setTitulo(titulo);
+            }
+        }, () -> contaRepository.save(nova(codigo, titulo, TipoConta.SINTETICA, sinteticaPai(codigo))));
+    }
+
     /** Busca a conta pelo código; se não existir, cria como analítica (usado para contas padrão do sistema). */
     @Transactional
     public Conta obterOuCriar(String codigo, String titulo, ClassificacaoDfc classificacaoDfc) {
